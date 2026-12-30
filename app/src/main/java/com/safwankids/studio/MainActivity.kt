@@ -273,7 +273,7 @@ class MainActivity : Activity() {
                 }
                 val result = tts?.setLanguage(locale)
                 if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    jsCallback("onTtsError", JSONObject.quote(if (language == "hi") "اس فون میں ہندی آواز دستیاب نہیں۔ Android کی Text-to-Speech زبانیں انسٹال کریں۔" else "اس فون میں اردو آواز دستیاب نہیں۔ Android کی Text-to-Speech زبانیں انسٹال کریں۔"))
+                    jsCallback("onTtsError", JSONObject.quote(if (language == "hi") "Hindi voice is not installed on this phone. Install a Hindi text-to-speech voice in Android settings and try again." else "Urdu voice is not installed on this phone. Install an Urdu text-to-speech voice in Android settings and try again."))
                     return@runOnUiThread
                 }
                 var remaining = text
