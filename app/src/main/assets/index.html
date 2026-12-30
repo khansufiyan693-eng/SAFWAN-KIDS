@@ -239,7 +239,19 @@ window.onGeminiStory=function(text){
  if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text};$('novelPreview').innerHTML='<div class="panel"><h3>Episode '+p.number+' — Preview</h3><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">Save Episode</button><button class="btn alt" onclick="speakNovelPart()">🔊 Play Voice</button></div></div>';$('novelStatus').textContent='Episode ready. Review it before saving.';return;}
  const chunks=text.split(/===\s*OPTION\s*[123]\s*===/i).map(x=>x.trim()).filter(Boolean);
  const options=chunks.length>=2?chunks.slice(0,3):[text.trim()];
- if(options.length===1){window.pendingStoryOptions=options;showChosenStory(options[0],0);$('aiStatus').textContent='AI generated one story; the model did not return all three options. You can still save this story.';return;}
+ if(options.length!==3){
+  if(!window.storyTopicRetryDone){
+   window.storyTopicRetryDone=true;
+   $('aiStatus').textContent=lang==='ur'?'تینوں کہانیوں کی تصحیح ہو رہی ہے…':'तीनों कहानियों को ठीक किया जा रहा है…';
+   const target=lang==='ur'?'Urdu in Urdu script only':'Hindi in Devanagari script only';
+   window.AndroidTTS.generateStory(strictPrompt('STRICT REPAIR: The previous response did not contain exactly THREE complete story options. Recreate the response from scratch for the exact user topic "'+$('topic').value.trim()+'", category "'+$('category').value+'", format "'+$('contentFormat').value+'", and requested type "'+$('kind').value+'". Write in '+target+'. Preserve Hania, Ammar Khan, Safwan and Zaidan. Return exactly three complete, genuinely different stories, each with its own title and fully staged scenes. Use exactly these separators on their own lines: ===OPTION 1===, ===OPTION 2===, ===OPTION 3===. Do not return one or two options, summaries, or commentary.'));
+   return;
+  }
+  window.storyTopicRetryDone=false;
+  $('aiStatus').textContent=lang==='ur'?'AI نے تین مکمل کہانیاں نہیں دیں۔ براہِ کرم دوبارہ کوشش کریں۔':'AI ने तीन पूरी कहानियाँ नहीं दीं। कृपया फिर कोशिश करें।';
+  return;
+ }
+ window.storyTopicRetryDone=false;
  window.pendingStoryOptions=options;
  const labels=lang==='ur'?['پہلی کہانی','دوسری کہانی','تیسری کہانی']:['पहली कहानी','दूसरी कहानी','तीसरी कहानी'];
  $('output').innerHTML='<div class="panel"><p class="notice">'+(lang==='ur'?'پہلے تینوں کہانیوں کی مختصر متحرک ویڈیو جھلکیاں بنائیں، پھر اپنی پسند منتخب کریں۔':'पहले तीनों कहानियों के छोटे एनिमेटेड वीडियो प्रीव्यू बनाएँ, फिर अपनी पसंद चुनें।')+'</p><button class="btn" onclick="startStoryPreviews()">'+(lang==='ur'?'🎬 تینوں ویڈیو پریویوز بنائیں':'🎬 तीनों वीडियो प्रीव्यू बनाएँ')+'</button><span id="previewStatus" class="muted"></span></div><div id="storyPreviewCards"></div>'+options.map((story,i)=>'<div class="story"><h4>'+labels[i]+'</h4><p>'+escapeHtml(story.slice(0,1100))+(story.length>1100?'…':'')+'</p><div id="storyPreview'+i+'"></div><button class="btn" onclick="chooseStoryOption('+i+')">'+(lang==='ur'?'یہ کہانی منتخب کریں':'यह कहानी चुनें')+'</button></div>').join('');
