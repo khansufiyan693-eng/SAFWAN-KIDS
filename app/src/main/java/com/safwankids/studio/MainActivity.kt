@@ -942,7 +942,7 @@ class MainActivity : Activity() {
 
     private fun drawStoryFrame(c: Canvas, renderer: Safwan3DRenderer, text: String, scene: Int, frame: Int, total: Int, language: String) {
         // Render the animated 3D world first; captions are composited on top for correct Urdu/Hindi script shaping.
-        c.drawBitmap(renderer.renderFrame(scene, frame), 0, 720, 0, 0, 720, 1280, false, null)
+        c.drawBitmap(renderer.renderFrame(scene, frame, text), 0, 720, 0, 0, 720, 1280, false, null)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
