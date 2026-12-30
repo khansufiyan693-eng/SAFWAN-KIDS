@@ -612,8 +612,10 @@ class MainActivity : Activity() {
                     val videoLanguage = when { script.any { it in '\u0600'..'\u06FF' } -> "ur"; script.any { it in '\u0900'..'\u097F' } -> "hi"; else -> "en" }
                     renderMp4(temp, safeTitle, scenes, videoLanguage)
                     val savedUri = copyToGallery(temp, safeTitle)
+                    videoBusy.set(false)
                     jsCallback("onVideoReady", "\"${savedUri}\"")
                 } catch (e: Exception) {
+                    videoBusy.set(false)
                     jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
                 } finally {
                     videoBusy.set(false)
