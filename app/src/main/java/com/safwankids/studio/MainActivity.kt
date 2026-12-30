@@ -191,7 +191,7 @@ class MainActivity : Activity() {
             } else line = candidate
         }
         if (line.isNotEmpty()) lines.add(line)
-        c.textAlign = Paint.Align.CENTER
+        paint.textAlign = Paint.Align.CENTER
         lines.take(maxLines).forEachIndexed { i, s -> c.drawText(s, centerX, startY + i * lineHeight, paint) }
     }
 
