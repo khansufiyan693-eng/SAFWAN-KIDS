@@ -16,6 +16,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.net.Uri
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -56,6 +61,20 @@ class MainActivity : Activity() {
     }
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
+    private var updateDownloadId: Long = -1L
+    private var updateReceiverRegistered = false
+    private val updateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id != updateDownloadId || id < 0) return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                val ok = cursor.moveToFirst() && cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+                jsCallback("onAppUpdateResult", JSONObject().put("ready", ok).put("message", if (ok) "نئی اپڈیٹ ڈاؤن لوڈ ہو گئی ہے۔ اب انسٹال کریں۔" else "اپڈیٹ ڈاؤن لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔").toString())
+            }
+        }
+    }
     private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
@@ -64,6 +83,67 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (::web.isInitialized) web.evaluateJavascript("window.$name && window.$name($payload)", null)
         }
+    }
+
+    private fun updateResult(message: String, ready: Boolean = false) {
+        jsCallback("onAppUpdateResult", JSONObject().put("message", message).put("ready", ready).toString())
+    }
+    private fun checkForAppUpdate() {
+        thread(name = "SafwanUpdateCheck") {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://api.github.com/repos/khansufiyan693-eng/SAFWAN-KIDS/releases/latest").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"; connectTimeout = 15000; readTimeout = 20000
+                    setRequestProperty("Accept", "application/vnd.github+json"); setRequestProperty("User-Agent", "SAFWAN-KIDS-Android")
+                }
+                val code = connection.responseCode
+                if (code == 404) throw IllegalStateException("ابھی کوئی نئی ریلیز شائع نہیں ہوئی۔")
+                if (code !in 200..299) throw IllegalStateException("اپڈیٹ سرور سے رابطہ نہیں ہو سکا (HTTP $code)۔")
+                val release = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val tag = release.optString("tag_name")
+                val latest = Regex("\\d+").findAll(tag).mapNotNull { it.value.toIntOrNull() }.toList()
+                val current = Regex("\\d+").findAll(BuildConfig.VERSION_NAME).mapNotNull { it.value.toIntOrNull() }.toList()
+                fun compare(a: List<Int>, b: List<Int>): Int {
+                    for (i in 0 until maxOf(a.size, b.size)) {
+                        val av = a.getOrElse(i) { 0 }; val bv = b.getOrElse(i) { 0 }
+                        if (av != bv) return av.compareTo(bv)
+                    }
+                    return 0
+                }
+                if (tag.isBlank() || compare(latest, current) <= 0) { updateResult("آپ کی ایپ تازہ ترین ورژن " + BuildConfig.VERSION_NAME + " پر ہے۔"); return@thread }
+                val assets = release.optJSONArray("assets") ?: throw IllegalStateException("ریلیز میں APK فائل موجود نہیں۔")
+                var apkUrl: String? = null
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    if (asset.optString("name").endsWith(".apk", true)) { apkUrl = asset.optString("browser_download_url"); break }
+                }
+                if (apkUrl.isNullOrBlank()) throw IllegalStateException("ریلیز میں انسٹال کرنے والی APK نہیں ملی۔")
+                val request = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                    setTitle("SAFWAN KIDS اپڈیٹ"); setDescription("$tag ڈاؤن لوڈ ہو رہی ہے")
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setMimeType("application/vnd.android.package-archive")
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "SAFWAN-KIDS-update.apk")
+                    setAllowedOverMetered(true); setAllowedOverRoaming(false)
+                }
+                updateDownloadId = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                settings.edit().putLong("update_download_id", updateDownloadId).apply()
+                updateResult("نئی اپڈیٹ $tag دستیاب ہے۔ APK ڈاؤن لوڈ ہو رہی ہے۔")
+            } catch (e: Exception) { updateResult(e.message ?: "اپڈیٹ چیک نہیں ہو سکی۔") }
+            finally { connection?.disconnect() }
+        }
+    }
+    private fun installDownloadedUpdate() {
+        try {
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val id = settings.getLong("update_download_id", -1L)
+            if (id < 0) { updateResult("پہلے نئی اپڈیٹ ڈاؤن لوڈ کریں۔"); return }
+            val uri = manager.getUriForDownloadedFile(id) ?: run { updateResult("اپڈیٹ فائل ابھی تیار نہیں۔"); return }
+            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                updateResult("Android Settings میں Install unknown apps کی اجازت دیں، پھر واپس آکر انسٹال کریں۔", true); return
+            }
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { updateResult(e.message ?: "اپڈیٹ انسٹال نہیں ہو سکی۔", true) }
     }
 
     private fun requestGemini(prompt: String) {
@@ -106,6 +186,10 @@ class MainActivity : Activity() {
     }
 
     private val voiceBridge = object {
+        @JavascriptInterface
+        fun checkForUpdates() { checkForAppUpdate() }
+        @JavascriptInterface
+        fun installDownloadedUpdate() { runOnUiThread { installDownloadedUpdate() } }
         @JavascriptInterface
         fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }
         @JavascriptInterface
@@ -337,6 +421,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updateDownloadId = settings.getLong("update_download_id", -1L)
+        val updateFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, updateFilter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(updateReceiver, updateFilter)
+        updateReceiverRegistered = true
         web = WebView(this)
         web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.settings.javaScriptEnabled = true
@@ -399,6 +487,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (updateReceiverRegistered) { try { unregisterReceiver(updateReceiver) } catch (_: Exception) {} }
         if (Build.VERSION.SDK_INT >= 33) systemBackCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
         tts?.stop(); tts?.shutdown(); super.onDestroy()
     }
