@@ -28,6 +28,15 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
+import javax.crypto.spec.SecretKeySpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.SecretKeyFactory
+import java.security.SecureRandom
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipEntry
+import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -83,6 +92,8 @@ class MainActivity : Activity() {
     }
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
+    private var pendingBackupPassword: String? = null
+    private var pendingImportPassword: String? = null
     private var updateDownloadId: Long = -1L
     private var updateReceiverRegistered = false
     private val updateReceiver = object : BroadcastReceiver() {
@@ -147,6 +158,123 @@ class MainActivity : Activity() {
             legacy
         }
     }
+
+    private fun deriveBackupKey(password: String, salt: ByteArray): ByteArray {
+        if (password.length < 8) throw IllegalArgumentException("Backup password must contain at least 8 characters.")
+        val spec = PBEKeySpec(password.toCharArray(), salt, 180000, 256)
+        return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
+    }
+
+    private fun encryptBackupSecret(secret: String, password: String): ByteArray {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(deriveBackupKey(password, salt), "AES"), GCMParameterSpec(128, iv))
+        val encrypted = cipher.doFinal(secret.toByteArray(Charsets.UTF_8))
+        return JSONObject().put("algorithm", "PBKDF2-HMAC-SHA256/AES-256-GCM")
+            .put("iterations", 180000)
+            .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+            .put("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .toString().toByteArray(Charsets.UTF_8)
+    }
+
+    private fun decryptBackupSecret(raw: ByteArray, password: String): String {
+        val obj = JSONObject(String(raw, Charsets.UTF_8))
+        if (obj.optString("algorithm") != "PBKDF2-HMAC-SHA256/AES-256-GCM" || obj.optInt("iterations") != 180000) {
+            throw IllegalStateException("Unsupported encrypted API-key backup format.")
+        }
+        val salt = Base64.decode(obj.getString("salt"), Base64.NO_WRAP)
+        val iv = Base64.decode(obj.getString("iv"), Base64.NO_WRAP)
+        val ciphertext = Base64.decode(obj.getString("ciphertext"), Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(deriveBackupKey(password, salt), "AES"), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+    }
+
+    private fun backupMediaDirectory(): File =
+        File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, "SAFWAN-KIDS")
+
+    private fun writeZipBackup(uri: Uri, json: String, password: String) {
+        val root = backupMediaDirectory()
+        val key = readGeminiKey()
+        contentResolver.openOutputStream(uri)?.use { output ->
+            ZipOutputStream(output).use { zip ->
+                fun putBytes(name: String, bytes: ByteArray) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+                putBytes("backup.json", json.toByteArray(Charsets.UTF_8))
+                if (!key.isNullOrBlank()) putBytes("secrets/gemini.enc", encryptBackupSecret(key, password))
+                if (root.exists()) {
+                    root.walkTopDown().filter { it.isFile }.forEach { file ->
+                        val relative = file.relativeTo(root).invariantSeparatorsPath
+                        if (relative.isNotBlank() && !relative.startsWith("../")) {
+                            zip.putNextEntry(ZipEntry("media/$relative"))
+                            FileInputStream(file).use { input -> input.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
+                }
+            }
+        } ?: throw IllegalStateException("Could not create the backup archive.")
+    }
+
+    private fun restoreZipBackup(uri: Uri, password: String): Pair<String, String?> {
+        var backupJson: String? = null
+        var encryptedKey: ByteArray? = null
+        var totalBytes = 0L
+        var entryCount = 0
+        val root = backupMediaDirectory()
+        if (!root.exists() && !root.mkdirs()) throw IllegalStateException("Could not prepare media restore folder.")
+        contentResolver.openInputStream(uri)?.use { raw ->
+            ZipInputStream(raw).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entryCount++
+                    if (entryCount > 10000) throw IllegalStateException("Backup contains too many files.")
+                    val name = entry.name.replace('\\\\', '/')
+                    if (name.startsWith("/") || name.split('/').any { it == ".." }) throw IllegalStateException("Backup contains an unsafe file path.")
+                    when {
+                        name == "backup.json" -> {
+                            val bytes = zip.readBytes()
+                            totalBytes += bytes.size
+                            if (bytes.size > 50 * 1024 * 1024) throw IllegalStateException("Backup data file is too large.")
+                            backupJson = String(bytes, Charsets.UTF_8)
+                        }
+                        name == "secrets/gemini.enc" -> {
+                            val bytes = zip.readBytes()
+                            if (bytes.size > 64 * 1024) throw IllegalStateException("Encrypted API-key file is too large.")
+                            encryptedKey = bytes
+                        }
+                        name.startsWith("media/") && !entry.isDirectory -> {
+                            val relative = name.removePrefix("media/")
+                            if (relative.isBlank()) throw IllegalStateException("Invalid media filename.")
+                            val target = File(root, relative).canonicalFile
+                            if (!target.path.startsWith(root.canonicalPath + File.separator)) throw IllegalStateException("Backup media path is invalid.")
+                            target.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IllegalStateException("Could not create media folder.") }
+                            FileOutputStream(target).use { out ->
+                                val buffer = ByteArray(32768)
+                                while (true) {
+                                    val count = zip.read(buffer)
+                                    if (count < 0) break
+                                    totalBytes += count
+                                    if (totalBytes > 2L * 1024 * 1024 * 1024) throw IllegalStateException("Backup media exceeds the 2 GB restore limit.")
+                                    out.write(buffer, 0, count)
+                                }
+                            }
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+        } ?: throw IllegalStateException("Could not read the backup archive.")
+        val data = backupJson ?: throw IllegalStateException("This archive does not contain SAFWAN KIDS backup data.")
+        val restoredKey = encryptedKey?.let { decryptBackupSecret(it, password) }
+        return Pair(data, restoredKey)
+    }
+
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
 
@@ -314,31 +442,38 @@ class MainActivity : Activity() {
             clipboard.setPrimaryClip(ClipData.newPlainText("SAFWAN KIDS", text))
         }
         @JavascriptInterface
-        fun exportBackup(json: String) {
+        fun exportBackup(json: String, password: String) {
             runOnUiThread {
                 try {
+                    if (password.length < 8) throw IllegalArgumentException("Backup password must contain at least 8 characters.")
                     pendingBackupJson = json
+                    pendingBackupPassword = password
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/json"
-                        putExtra(Intent.EXTRA_TITLE, "SAFWAN-KIDS-backup.json")
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_TITLE, "SAFWAN-KIDS-secure-backup.zip")
                     }
                     startActivityForResult(intent, requestExportBackup)
                 } catch (e: Exception) {
+                    pendingBackupJson = null; pendingBackupPassword = null
                     jsCallback("onBackupError", JSONObject.quote(e.message ?: "Could not open save dialog."))
                 }
             }
         }
         @JavascriptInterface
-        fun importBackup() {
+        fun importBackup(password: String) {
             runOnUiThread {
                 try {
+                    if (password.length < 8) throw IllegalArgumentException("Enter the same backup password (at least 8 characters).")
+                    pendingImportPassword = password
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/json"
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/json", "application/octet-stream"))
                     }
                     startActivityForResult(intent, requestImportBackup)
                 } catch (e: Exception) {
+                    pendingImportPassword = null
                     jsCallback("onBackupError", JSONObject.quote(e.message ?: "Could not open file picker."))
                 }
             }
@@ -831,7 +966,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) {
             if (requestCode == requestExportBackup || requestCode == requestImportBackup) {
-                pendingBackupJson = null
+                pendingBackupJson = null; pendingBackupPassword = null; pendingImportPassword = null
                 jsCallback("onBackupCancelled", "true")
             }
             return
@@ -841,19 +976,30 @@ class MainActivity : Activity() {
             when (requestCode) {
                 requestExportBackup -> {
                     val content = pendingBackupJson ?: throw IllegalStateException("No backup data is ready.")
-                    contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
-                        ?: throw IllegalStateException("Could not write backup file.")
-                    pendingBackupJson = null
+                    val password = pendingBackupPassword ?: throw IllegalStateException("Backup password is missing.")
+                    writeZipBackup(uri, content, password)
+                    pendingBackupJson = null; pendingBackupPassword = null
                     jsCallback("onBackupSaved", "true")
                 }
                 requestImportBackup -> {
-                    val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    val password = pendingImportPassword ?: throw IllegalStateException("Backup password is missing.")
+                    val prefix = contentResolver.openInputStream(uri)?.use { input -> ByteArray(4).also { input.read(it) } }
                         ?: throw IllegalStateException("Could not read backup file.")
-                    jsCallback("onBackupLoaded", JSONObject.quote(content))
+                    if (prefix[0] == 0x50.toByte() && prefix[1] == 0x4b.toByte()) {
+                        val (content, restoredKey) = restoreZipBackup(uri, password)
+                        val envelope = JSONObject().put("backup", content)
+                        if (!restoredKey.isNullOrBlank()) envelope.put("geminiKey", restoredKey)
+                        jsCallback("onBackupLoaded", JSONObject.quote(envelope.toString()))
+                    } else {
+                        val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: throw IllegalStateException("Could not read backup file.")
+                        jsCallback("onBackupLoaded", JSONObject.quote(content))
+                    }
+                    pendingImportPassword = null
                 }
             }
         } catch (e: Exception) {
-            pendingBackupJson = null
+            pendingBackupJson = null; pendingBackupPassword = null; pendingImportPassword = null
             jsCallback("onBackupError", JSONObject.quote(e.message ?: "Backup operation failed."))
         }
     }
