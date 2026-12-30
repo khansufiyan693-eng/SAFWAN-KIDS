@@ -3,7 +3,7 @@
 <style>
 :root{--bg:#10142b;--panel:#1b2141;--muted:#aab2d2;--pink:#ff77b7;--cyan:#65e5e1;--yellow:#ffd77e;--line:#ffffff18}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#33386b 0,transparent 38%),var(--bg);color:#fff;font-family:system-ui,'Noto Naskh Arabic',sans-serif}header{padding:22px 18px 12px;position:sticky;top:0;background:#10142bee;backdrop-filter:blur(12px);z-index:3}h1{margin:0;font-size:26px}header small{color:var(--muted)}.headrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.langpick{width:auto;max-width:118px;margin:0;background:#242b50;border:1px solid #59628b;color:#fff;border-radius:12px;padding:9px 7px;font-size:13px}main{padding:10px 16px 90px}.hero{background:linear-gradient(130deg,#7b4de2,#e75caa);border-radius:24px;padding:20px;margin:8px 0 18px}.hero h2{margin:0 0 6px;font-size:22px}.hero p{margin:0 0 14px;color:#fff}.btn{border:0;border-radius:14px;padding:12px 15px;background:var(--cyan);color:#111936;font-weight:800;font-size:14px}.btn.alt{background:#30395f;color:white}.section-title{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px}.section-title h3{margin:0;font-size:18px}.muted{color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.tile{background:var(--panel);border:1px solid #ffffff12;border-radius:19px;padding:15px;min-height:112px;text-align:start}.emoji{font-size:27px}.tile b{display:block;margin-top:7px}.tile span{font-size:12px;color:var(--muted)}.panel{background:linear-gradient(145deg,#202b52,#151d3b);border:1px solid var(--line);border-radius:20px;padding:17px;margin:12px 0;box-shadow:0 8px 22px #050a1d30}.field{width:100%;background:#10162f;border:1px solid #424b76;color:white;border-radius:12px;padding:12px;margin:6px 0 12px;font:inherit}textarea.field{min-height:110px;resize:vertical}.tabs{position:fixed;bottom:0;left:0;right:0;background:#151a35f5;display:flex;justify-content:space-around;padding:10px 4px calc(10px + env(safe-area-inset-bottom));z-index:5;border-top:1px solid #ffffff16}.tabs button{background:none;border:0;color:#c6cbe1;font-size:11px;display:grid;gap:4px;justify-items:center}.tabs button.active{color:var(--pink)}.page{display:none}.page.active{display:block}.chip{display:inline-block;background:#343d67;color:#dbe2ff;padding:6px 10px;border-radius:30px;font-size:12px;margin:3px}.story{background:linear-gradient(145deg,#222e57,#192343);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}.story h4{margin:0 0 6px}.story p{color:#dce1f7;white-space:pre-wrap;font-size:13px}.notice{font-size:12px;color:#f7d68a;line-height:1.5}.row{display:flex;gap:8px;flex-wrap:wrap}.hidden{display:none!important}
 </style></head><body>
-<header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div><select id="language" aria-label="App language" class="langpick" onchange="setLanguage(this.value)"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ur">اردو</option></select></div></header>
+<header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div><select id="language" aria-label="App language" class="langpick" onchange="setLanguage(this.value)"><option value="ur">اردو</option><option value="hi">हिन्दी</option></select></div></header>
 <main>
 <section id="home" class="page active">
 <div class="hero"><h2>آج کی نئی کہانی بنائیں! ✨</h2><p>ہانیہ، عمار خان، سفوان اور زیدان کے ساتھ نئی مہم۔</p><button class="btn" onclick="show('scripts')">کہانی بنائیں</button></div>
@@ -105,8 +105,9 @@ hi:{
 },
 ur:{}
 };
-function currentAppLanguage(){return localStorage.getItem('sk_language')||'ur';}
+function currentAppLanguage(){const l=localStorage.getItem('sk_language');return l==='hi'?'hi':'ur';}
 function setLanguage(lang){
+ lang=lang==='hi'?'hi':'ur';
  localStorage.setItem('sk_language',lang);
  document.documentElement.lang=lang;document.documentElement.dir=lang==='ur'?'rtl':'ltr';
  document.body.style.direction=lang==='ur'?'rtl':'ltr';
@@ -159,11 +160,20 @@ function generateAIStory(){
  const kind=$('kind').value,category=$('category').value;
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI کہانی Android ایپ میں دستیاب ہے۔';return;}
  $('aiStatus').textContent='AI کہانی تیار ہو رہی ہے…';
- const language=lang==='ur'?'اردو':lang==='hi'?'Hindi':'English';
- const prompt='Write an original child-safe '+kind+' story for a children YouTube channel SAFWAN KIDS. Language: '+language+'. Topic: '+topic+'. Category: '+category+'. Main characters must be Hania, Ammar Khan, Safwan and Zaidan. Create a coherent story with vivid scene-by-scene narration, dialogue assigned to characters, a positive age-appropriate lesson, and a short closing call to action. For Long Video make 8-10 scenes; for Shorts make 3-4 scenes. Return only the ready-to-narrate script with clear scene headings. Avoid copyrighted characters, songs, and imitation of existing franchises.';
+ const language=lang==='ur'?'صرف اردو رسم الخط':'केवल हिन्दी देवनागरी लिपि';
+ window.languageRetryDone=false;
+ const prompt='Create an original child-safe '+kind+' story for SAFWAN KIDS. OUTPUT LANGUAGE IS STRICTLY '+language+'. Every title, scene heading, narration, dialogue and closing line must be entirely in that language and script. Do not write English sentences or Roman Urdu/Hindi. Transliterate character names into the requested script. Topic: '+topic+'. Category: '+category+'. Include Hania, Ammar Khan, Safwan and Zaidan. Make it engaging, visual, age-appropriate and original, with a strong opening hook, scene-by-scene action, character dialogue, a positive lesson and a memorable ending. For Long Video make 8-10 scenes; for Shorts make 3-4 scenes. Return only the complete ready-to-narrate story. No English text except unavoidable brand names.';
  window.AndroidTTS.generateStory(prompt);
 }
 window.onGeminiStory=function(text){
+ const lang=currentAppLanguage();
+ const letters=(text.match(/\\p{L}/gu)||[]).length;
+ const nativeLetters=(text.match(lang==='ur'?/[\\u0600-\\u06FF]/g:/[\\u0900-\\u097F]/g)||[]).length;
+ if(letters>40&&nativeLetters/letters<0.55){
+  if(!window.languageRetryDone){window.languageRetryDone=true;$('aiStatus').textContent='زبان درست کی جا رہی ہے…';const target=lang==='ur'?'Urdu in Urdu Arabic script':'Hindi in Devanagari script';window.AndroidTTS.generateStory('Translate and rewrite the entire following story into '+target+'. Every title, scene heading, narration and dialogue must use only the target script. Do not include English or Roman text. Return only the rewritten story.\\n\\n'+text);return;}
+  window.languageRetryDone=false;$('aiStatus').textContent='کہانی مطلوبہ اردو/ہندی رسم الخط میں نہیں بنی۔ دوبارہ کوشش کریں۔';if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent=$('aiStatus').textContent;}return;
+ }
+ window.languageRetryDone=false;
  if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text};$('novelPreview').innerHTML='<div class="panel"><h3>قسط '+p.number+' — پیش منظر</h3><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">قسط محفوظ کریں</button><button class="btn alt" onclick="speakNovelPart()">🔊 سنیں</button></div></div>';$('novelStatus').textContent='قسط تیار ہے؛ محفوظ کرنے سے پہلے سنیں یا پڑھیں۔';return;}
  const title=($('topic').value.trim()||'SAFWAN KIDS Story')+' | SAFWAN KIDS';
  const obj={id:'script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),title,kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:currentAppLanguage(),source:'Gemini AI'};
@@ -182,7 +192,7 @@ function createStoryVideo(){
  window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text);
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
-window.onVideoReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');};
+window.onVideoReady=function(uri){const el=$('videoStatus');if(el){el.style.display='block';el.innerHTML='ویڈیو گیلری میں محفوظ ہوگئی ✓<br><video controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;margin-top:10px;border-radius:14px;background:#000" src="'+String(uri).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></video>';}};
 window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
 
 let publishingQueue=JSON.parse(localStorage.getItem('sk_publish_queue')||'[]');
