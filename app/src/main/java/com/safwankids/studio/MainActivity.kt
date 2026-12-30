@@ -942,8 +942,9 @@ class MainActivity : Activity() {
         } finally {
             if (narrationWav.exists()) narrationWav.delete()
         }
-        val width = 720
-        val height = 1280
+        val isLongVideo = title.contains("Long Video", ignoreCase = true)
+        val width = if (isLongVideo) 1280 else 720
+        val height = if (isLongVideo) 720 else 1280
         val fps = 15
         val bitRate = 2_500_000
         val mime = MediaFormat.MIMETYPE_VIDEO_AVC
