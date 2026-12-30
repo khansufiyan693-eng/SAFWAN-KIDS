@@ -48,7 +48,7 @@ import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.3.1"
+    private val currentVersionName = "1.3.2"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -156,13 +156,14 @@ class MainActivity : Activity() {
         thread(name = "SafwanGemini") {
             var connection: HttpURLConnection? = null
             try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + Uri.encode(key))
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
                     readTimeout = 60000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("x-goog-api-key", key)
                 }
                 val body = JSONObject().put("contents", org.json.JSONArray().put(
                     JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
