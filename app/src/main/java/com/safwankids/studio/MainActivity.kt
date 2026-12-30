@@ -14,11 +14,35 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.media.MediaRecorder
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.Environment
+import android.provider.MediaStore
+import android.content.ContentValues
+import android.media.MediaScannerConnection
+import java.io.File
+import java.io.FileInputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+import kotlin.math.min
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private val videoBusy = AtomicBoolean(false)
+
+    private fun jsCallback(name: String, payload: String) {
+        runOnUiThread {
+            if (::web.isInitialized) web.evaluateJavascript("window.$name && window.$name($payload)", null)
+        }
+    }
+
     private val voiceBridge = object {
         @JavascriptInterface
         fun speak(text: String, language: String) {
@@ -30,9 +54,7 @@ class MainActivity : Activity() {
                     else -> Locale("en", "IN")
                 }
                 val result = tts?.setLanguage(locale)
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    tts?.setLanguage(Locale.ENGLISH)
-                }
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.ENGLISH)
                 tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "safwan-story")
             }
         }
@@ -43,7 +65,159 @@ class MainActivity : Activity() {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("SAFWAN KIDS", text))
         }
+        @JavascriptInterface
+        fun createVideo(title: String, script: String) {
+            if (!videoBusy.compareAndSet(false, true)) {
+                jsCallback("onVideoError", "\"A video is already being created.\"")
+                return
+            }
+            thread(name = "SafwanVideoRender") {
+                try {
+                    val safeTitle = title.ifBlank { "SAFWAN KIDS Story" }.take(90)
+                    val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(12)
+                    if (scenes.isEmpty()) throw IllegalArgumentException("Create a script first.")
+                    val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
+                    if (!dir.exists()) dir.mkdirs()
+                    val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
+                    renderMp4(temp, safeTitle, scenes)
+                    val savedUri = copyToGallery(temp, safeTitle)
+                    jsCallback("onVideoReady", "\"${savedUri}\"")
+                } catch (e: Exception) {
+                    jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+                } finally {
+                    videoBusy.set(false)
+                }
+            }
+        }
     }
+
+    private fun renderMp4(file: File, title: String, scenes: List<String>) {
+        val recorder = MediaRecorder()
+        var surface: android.view.Surface? = null
+        try {
+            recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+            recorder.setVideoSize(720, 1280)
+            recorder.setVideoFrameRate(15)
+            recorder.setVideoEncodingBitRate(2_500_000)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.prepare()
+            surface = recorder.surface
+            recorder.start()
+            val total = scenes.size + 1
+            val frameMs = 1000L / 15L
+            for (index in 0 until total) {
+                val text = if (index == 0) title else scenes[index - 1]
+                val duration = if (index == 0) 2 else 4
+                val frames = duration * 15
+                for (frame in 0 until frames) {
+                    val canvas = surface.lockCanvas(null)
+                    try {
+                        drawStoryFrame(canvas, text, index, frame, total)
+                    } finally {
+                        surface.unlockCanvasAndPost(canvas)
+                    }
+                    if (frame % 15 == 0) jsCallback("onVideoProgress", "${((index * duration + frame / 15) * 100 / (total * 4 + 2))}")
+                    Thread.sleep(frameMs)
+                }
+            }
+            recorder.stop()
+        } finally {
+            try { recorder.reset() } catch (_: Exception) {}
+            recorder.release()
+            surface?.release()
+        }
+    }
+
+    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 720f, 1280f, p)
+        p.shader = null
+        p.color = Color.argb(45,255,255,255)
+        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, p)
+        drawCharacter(c, 155f, 330f, Color.rgb(255,190,210), frame)
+        drawCharacter(c, 360f, 310f, Color.rgb(112,215,236), frame + 3)
+        drawCharacter(c, 565f, 330f, Color.rgb(255,214,112), frame + 6)
+        p.color = Color.WHITE
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+        p.textSize = 35f
+        c.drawText("SAFWAN KIDS", 360f, 545f, p)
+        p.color = Color.rgb(255,231,164)
+        p.textSize = 24f
+        c.drawText("Scene ${scene + 1} / ${total}", 360f, 595f, p)
+        p.color = Color.WHITE
+        p.textSize = 31f
+        p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        drawWrapped(c, text, 360f, 700f, 580f, 43f, p, 7)
+        p.color = Color.argb(210,255,255,255)
+        p.textSize = 19f
+        p.typeface = Typeface.DEFAULT
+        c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
+    }
+
+    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val bob = if (frame % 30 < 15) 0f else 7f
+        p.color = Color.rgb(255,220,185)
+        c.drawCircle(x, y - 55f + bob, 48f, p)
+        p.color = Color.rgb(65,42,35)
+        c.drawArc(x - 50f, y - 112f + bob, x + 50f, y - 35f + bob, 180f, 180f, true, p)
+        p.color = Color.WHITE
+        c.drawCircle(x - 16f, y - 60f + bob, 7f, p)
+        c.drawCircle(x + 16f, y - 60f + bob, 7f, p)
+        p.color = Color.rgb(35,35,45)
+        c.drawCircle(x - 16f, y - 60f + bob, 3f, p)
+        c.drawCircle(x + 16f, y - 60f + bob, 3f, p)
+        p.color = Color.rgb(235,105,120)
+        c.drawArc(x - 13f, y - 47f + bob, x + 13f, y - 27f + bob, 0f, 180f, false, p)
+        p.color = shirt
+        c.drawRoundRect(x - 43f, y + bob, x + 43f, y + 125f + bob, 28f, 28f, p)
+        p.color = Color.rgb(255,220,185)
+        c.drawCircle(x - 48f, y + 38f + bob, 17f, p)
+        c.drawCircle(x + 48f, y + 38f + bob, 17f, p)
+    }
+
+    private fun drawWrapped(c: Canvas, value: String, centerX: Float, startY: Float, maxWidth: Float, lineHeight: Float, paint: Paint, maxLines: Int) {
+        val words = value.replace(Regex("\\s+"), " ").split(" ")
+        val lines = mutableListOf<String>()
+        var line = ""
+        for (word in words) {
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (paint.measureText(candidate) > maxWidth && line.isNotEmpty()) {
+                lines.add(line); line = word
+            } else line = candidate
+        }
+        if (line.isNotEmpty()) lines.add(line)
+        c.textAlign = Paint.Align.CENTER
+        lines.take(maxLines).forEachIndexed { i, s -> c.drawText(s, centerX, startY + i * lineHeight, paint) }
+    }
+
+    private fun copyToGallery(source: File, title: String): String {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/SAFWAN KIDS")
+                put(MediaStore.Video.Media.TITLE, title)
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not save video to Gallery.")
+            contentResolver.openOutputStream(uri)?.use { out -> FileInputStream(source).use { it.copyTo(out) } }
+                ?: throw IllegalStateException("Could not write video to Gallery.")
+            values.clear()
+            values.put(MediaStore.Video.Media.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+            source.delete()
+            return uri.toString()
+        }
+        MediaScannerConnection.scanFile(this, arrayOf(source.absolutePath), arrayOf("video/mp4"), null)
+        return source.absolutePath
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
