@@ -162,9 +162,12 @@ internal class Safwan3DRenderer(private val width: Int, private val height: Int)
 
     private fun drawCharacter(index: Int, x: Float, time: Float, scene: Int) {
         val phase = time * 5.2f + index * 1.3f
-        val walk = sin(phase) * 0.28f
-        val bounce = (sin(phase * 2f) + 1f) * 0.06f
-        val wave = sin(time * 3.1f + index) * 38f
+        val action = scene % 5
+        val walk = if (action == 1 || action == 3) sin(phase) * 0.52f else sin(phase) * 0.10f
+        val bounce = (sin(phase * 2f) + 1f) * if (action == 3) 0.12f else 0.045f
+        val wave = sin(time * 3.1f + index) * 18f
+        val leftArm = when (action) { 0 -> -62f - wave; 1 -> -28f - walk * 34f; 2 -> 48f; 3 -> -72f; else -> -18f }
+        val rightArm = when (action) { 0 -> 62f + wave; 1 -> 28f + walk * 34f; 2 -> -68f; 3 -> 72f; else -> 18f }
         val skinColor = skin
         val shirt = shirts[index]
         // Feet and legs swing independently to create a visible walk cycle.
@@ -174,8 +177,8 @@ internal class Safwan3DRenderer(private val width: Int, private val height: Int)
         drawSphere(x + 0.22f, 0.72f + bounce, 0f, 0.17f, 0.52f, 0.18f, skinColor, 0f, 0f, -walk * 28f)
         drawSphere(x, 1.48f + bounce, 0f, 0.53f, 0.75f, 0.34f, shirt)
         // Arms lift and wave; every child has a slightly different rhythm.
-        drawSphere(x - 0.67f, 1.52f + bounce, 0f, 0.18f, 0.60f, 0.19f, skinColor, 0f, 0f, -32f - wave * 0.35f)
-        drawSphere(x + 0.67f, 1.52f + bounce, 0f, 0.18f, 0.60f, 0.19f, skinColor, 0f, 0f, 32f + wave * 0.35f)
+        drawSphere(x - 0.67f, 1.52f + bounce, 0f, 0.18f, 0.60f, 0.19f, skinColor, 0f, 0f, leftArm)
+        drawSphere(x + 0.67f, 1.52f + bounce, 0f, 0.18f, 0.60f, 0.19f, skinColor, 0f, 0f, rightArm)
         drawSphere(x - 0.70f, 1.03f + bounce, 0f, 0.20f, 0.20f, 0.20f, skinColor)
         drawSphere(x + 0.70f, 1.03f + bounce, 0f, 0.20f, 0.20f, 0.20f, skinColor)
         // Head, hair, eyes, pupils, cheeks and a mouth that opens during speech.
