@@ -94,7 +94,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private val voiceBridge = object {\n        @JavascriptInterface\n        fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }\n        @JavascriptInterface\n        fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()\n        @JavascriptInterface\n        fun generateStory(prompt: String) { requestGemini(prompt) }
+    private val voiceBridge = object {
+        @JavascriptInterface
+        fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }
+        @JavascriptInterface
+        fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()
+        @JavascriptInterface
+        fun generateStory(prompt: String) { requestGemini(prompt) }
         @JavascriptInterface
         fun speak(text: String, language: String) {
             runOnUiThread {
