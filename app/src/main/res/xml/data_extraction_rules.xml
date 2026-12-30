@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Do not upload the Gemini API key or device-specific update state. -->
+        <exclude domain="sharedpref" path="safwan_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Require the API key to be re-entered on a new phone. -->
+        <exclude domain="sharedpref" path="safwan_settings.xml" />
+    </device-transfer>
+</data-extraction-rules>
