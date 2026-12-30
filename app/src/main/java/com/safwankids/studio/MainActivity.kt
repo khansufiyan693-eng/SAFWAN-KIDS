@@ -56,7 +56,7 @@ import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.3.3"
+    private val currentVersionName = "1.3.4"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -272,7 +272,10 @@ class MainActivity : Activity() {
                     else -> Locale("en", "IN")
                 }
                 val result = tts?.setLanguage(locale)
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.ENGLISH)
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    jsCallback("onTtsError", JSONObject.quote(if (language == "hi") "اس فون میں ہندی آواز دستیاب نہیں۔ Android کی Text-to-Speech زبانیں انسٹال کریں۔" else "اس فون میں اردو آواز دستیاب نہیں۔ Android کی Text-to-Speech زبانیں انسٹال کریں۔"))
+                    return@runOnUiThread
+                }
                 var remaining = text
                 var part = 0
                 while (remaining.isNotEmpty()) {
