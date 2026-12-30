@@ -48,6 +48,7 @@ import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
+    private val currentVersionName = "1.3.0"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -102,7 +103,7 @@ class MainActivity : Activity() {
                 val release = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
                 val tag = release.optString("tag_name")
                 val latest = Regex("\\d+").findAll(tag).mapNotNull { it.value.toIntOrNull() }.toList()
-                val current = Regex("\\d+").findAll(BuildConfig.VERSION_NAME).mapNotNull { it.value.toIntOrNull() }.toList()
+                val current = Regex("\\d+").findAll(currentVersionName).mapNotNull { it.value.toIntOrNull() }.toList()
                 fun compare(a: List<Int>, b: List<Int>): Int {
                     for (i in 0 until maxOf(a.size, b.size)) {
                         val av = a.getOrElse(i) { 0 }; val bv = b.getOrElse(i) { 0 }
