@@ -7,7 +7,9 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - Urdu/Hindi-only story templates plus Gemini AI story generation for Long Video and Shorts featuring Hania, Ammar Khan, Safwan and Zaidan; generated story language is validated and retried if the script is wrong
 - Local script library and YouTube publishing log with duplicate Video ID checks, published status, video ID, link and date
 - On-device text-to-speech playback
-- Native 2D animated MP4 story-card renderer with four cartoon-style characters (not production-grade 3D)
+- Action-first AI story prompts with scene actions, speaker-labelled dialogue, camera cues and sound/music cues
+- Script saving now verifies the local save and reports storage errors
+- Native H.264 MP4 renderer using MediaCodec byte-buffer encoding; current artwork remains 2D story-card animation (not production-grade 3D)
 - MP4 output saved to the phone's Movies/SAFWAN KIDS gallery folder
 - Personal JSON backup and restore for saved scripts, serialized novels, upload history, publishing plans and language settings using Android file picker
 - GitHub Actions debug APK build with JavaScript syntax and APK archive checks
@@ -32,7 +34,7 @@ Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflo
 
 
 ## Current build
-- Version 1.3.4 (versionCode 8).
+- Version 1.3.5 (versionCode 8).
 - App interface is English; story and narration language can be selected separately as Urdu or Hindi.
 - Template stories and AI-generated story titles use the selected story language.
 - Script IDs are stable and are migrated into local storage; publishing plans are included in JSON backup/restore.
