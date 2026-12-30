@@ -13,7 +13,6 @@ permissions:
 
 jobs:
   debug:
-    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +40,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: always()
+    needs: debug
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -93,7 +93,7 @@ jobs:
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/publishing-connectors-foundation'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.4.9' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.4.10' }}
           target_commitish: ${{ github.sha }}
           files: app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true
