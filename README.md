@@ -4,8 +4,8 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 
 ## Included
 - Urdu-first interface with English, Hindi and Urdu options
-- Story templates for Long Video and Shorts featuring Hania, Ammar Khan, Safwan and Zaidan
-- Local script library and manual YouTube publishing log with duplicate Video ID checks
+- Story templates plus optional Gemini AI story generation for Long Video and Shorts featuring Hania, Ammar Khan, Safwan and Zaidan
+- Local script library and YouTube publishing log with duplicate Video ID checks, published status, video ID, link and date
 - On-device text-to-speech playback
 - Native animated MP4 story renderer with four cartoon-style characters
 - MP4 output saved to the phone's Movies/SAFWAN KIDS gallery folder
