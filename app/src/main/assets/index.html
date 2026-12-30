@@ -77,7 +77,7 @@ function recordUpload(){
  const id=$('ytId').value.trim(),title=$('ytTitle').value.trim(),sid=$('uploadScript').value;
  if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!title){$('uploadStatus').textContent='Enter a valid title and 11-character YouTube Video ID.';return;}
  if(uploads.some(x=>x.id.toLowerCase()===id.toLowerCase())){$('uploadStatus').textContent='This video is already in the upload archive and cannot be added again.';return;}
- const script=sid?saved.find(x=>x.id===sid):null;if(sid&&!script){$('uploadStatus').textContent='اسکرپٹ دوبارہ منتخب کریں۔';return;}
+ const script=sid?saved.find(x=>x.id===sid):null;if(sid&&!script){$('uploadStatus').textContent='Please select the script again.';return;}
  if(script&&uploads.some(x=>x.scriptId===script.id)){$('uploadStatus').textContent='This script has already been uploaded.';return;}
  uploads.unshift({id,title,url:'https://www.youtube.com/watch?v='+id,date:new Date().toISOString(),status:'published',scriptId:script?script.id:null,script:script||null});
  if(script){saved=saved.filter(x=>x.id!==script.id);localStorage.setItem('sk_saved',JSON.stringify(saved));}
@@ -133,21 +133,21 @@ function importAppBackup(){
  if(window.AndroidTTS&&window.AndroidTTS.importBackup){$('backupStatus').textContent='بیک اپ فائل منتخب کریں…';window.AndroidTTS.importBackup();}
  else alert('Restore is available in the Android app.');
 }
-window.onBackupSaved=function(){if($('backupStatus'))$('backupStatus').textContent='بیک اپ Saved ✓';};
-window.onBackupCancelled=function(){if($('backupStatus'))$('backupStatus').textContent='عمل منسوخ ہوگیا';};
-window.onBackupError=function(message){if($('backupStatus'))$('backupStatus').textContent='بیک اپ میں مسئلہ: '+message;};
+window.onBackupSaved=function(){if($('backupStatus'))$('backupStatus').textContent='Backup saved ✓';};
+window.onBackupCancelled=function(){if($('backupStatus'))$('backupStatus').textContent='Backup cancelled.';};
+window.onBackupError=function(message){if($('backupStatus'))$('backupStatus').textContent='Backup error: '+message;};
 window.onBackupLoaded=function(raw){
  try{
   const data=JSON.parse(raw);
-  if(!data||data.app!=='SAFWAN KIDS'||data.version!==1||!Array.isArray(data.scripts)||!Array.isArray(data.uploads)||!Array.isArray(data.novels||[]))throw new Error('یہ SAFWAN KIDS کی درست بیک اپ فائل نہیں ہے۔');
+  if(!data||data.app!=='SAFWAN KIDS'||data.version!==1||!Array.isArray(data.scripts)||!Array.isArray(data.uploads)||!Array.isArray(data.novels||[]))throw new Error('This is not a valid SAFWAN KIDS backup file.');
   saved=data.scripts;uploads=data.uploads;novels=data.novels||[];publishingQueue=Array.isArray(data.publishingQueue)?data.publishingQueue:[];localStorage.setItem('sk_publish_queue',JSON.stringify(publishingQueue));localStorage.setItem('sk_novels',JSON.stringify(novels));
   localStorage.setItem('sk_saved',JSON.stringify(saved));
   localStorage.setItem('sk_uploads',JSON.stringify(uploads));
   if(['hi','ur'].includes(data.language)){localStorage.setItem('sk_story_language',data.language);restoreLanguage();}
   renderSaved();renderUploads();
-  if($('backupStatus'))$('backupStatus').textContent='بیک اپ بحال ہوگیا ✓';
-  alert('آپ کا SAFWAN KIDS ڈیٹا بحال ہوگیا۔');
- }catch(e){window.onBackupError(e.message||'بیک اپ فائل نہیں پڑھی جا سکی۔');}
+  if($('backupStatus'))$('backupStatus').textContent='Backup restored ✓';
+  alert('Your SAFWAN KIDS data has been restored.');
+ }catch(e){window.onBackupError(e.message||'The backup file could not be read.');}
 };
 
 function checkAppUpdate(){const status=$('appUpdateStatus');status.textContent='Checking for updates…';if(window.AndroidTTS&&AndroidTTS.checkForUpdates)AndroidTTS.checkForUpdates();else status.textContent='Update checks are available in the Android app only.'}function installAppUpdate(){if(window.AndroidTTS&&AndroidTTS.installDownloadedUpdate)AndroidTTS.installDownloadedUpdate();}
