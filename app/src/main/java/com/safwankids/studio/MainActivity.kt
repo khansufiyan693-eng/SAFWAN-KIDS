@@ -1055,25 +1055,37 @@ class MainActivity : Activity() {
                 requestExportBackup -> {
                     val content = pendingBackupJson ?: throw IllegalStateException("No backup data is ready.")
                     val password = pendingBackupPassword ?: throw IllegalStateException("Backup password is missing.")
-                    writeZipBackup(uri, content, password)
                     pendingBackupJson = null; pendingBackupPassword = null
-                    jsCallback("onBackupSaved", "true")
+                    thread(name = "SafwanBackupExport") {
+                        try {
+                            writeZipBackup(uri, content, password)
+                            jsCallback("onBackupSaved", "true")
+                        } catch (e: Exception) {
+                            jsCallback("onBackupError", JSONObject.quote(e.message ?: "Backup export failed."))
+                        }
+                    }
                 }
                 requestImportBackup -> {
                     val password = pendingImportPassword ?: throw IllegalStateException("Backup password is missing.")
-                    val prefix = contentResolver.openInputStream(uri)?.use { input -> ByteArray(8).also { input.read(it) } }
-                        ?: throw IllegalStateException("Could not read backup file.")
-                    if (String(prefix, Charsets.US_ASCII) == "SAFWANBK") {
-                        val (content, restoredKey) = restoreZipBackup(uri, password)
-                        val envelope = JSONObject().put("backup", content)
-                        if (!restoredKey.isNullOrBlank()) envelope.put("geminiKey", restoredKey)
-                        jsCallback("onBackupLoaded", JSONObject.quote(envelope.toString()))
-                    } else {
-                        val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                            ?: throw IllegalStateException("Could not read backup file.")
-                        jsCallback("onBackupLoaded", JSONObject.quote(content))
-                    }
                     pendingImportPassword = null
+                    thread(name = "SafwanBackupRestore") {
+                        try {
+                            val prefix = contentResolver.openInputStream(uri)?.use { input -> ByteArray(8).also { input.read(it) } }
+                                ?: throw IllegalStateException("Could not read backup file.")
+                            if (String(prefix, Charsets.US_ASCII) == "SAFWANBK") {
+                                val (content, restoredKey) = restoreZipBackup(uri, password)
+                                val envelope = JSONObject().put("backup", content)
+                                if (!restoredKey.isNullOrBlank()) envelope.put("geminiKey", restoredKey)
+                                jsCallback("onBackupLoaded", JSONObject.quote(envelope.toString()))
+                            } else {
+                                val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                                    ?: throw IllegalStateException("Could not read backup file.")
+                                jsCallback("onBackupLoaded", JSONObject.quote(content))
+                            }
+                        } catch (e: Exception) {
+                            jsCallback("onBackupError", JSONObject.quote(e.message ?: "Backup restore failed."))
+                        }
+                    }
                 }
             }
         } catch (e: Exception) {
