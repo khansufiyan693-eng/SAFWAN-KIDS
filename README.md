@@ -11,7 +11,7 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - Script saving now verifies the local save and reports storage errors
 - Native H.264 MP4 renderer using MediaCodec byte-buffer encoding; current artwork remains 2D story-card animation (not production-grade 3D)
 - MP4 output saved to the phone's Movies/SAFWAN KIDS gallery folder
-- Personal JSON backup and restore for saved scripts, serialized novels, upload history, publishing plans and language settings using Android file picker
+- Password-encrypted AES-256-GCM backup and restore for scripts, serialized novels, upload history, publishing plans, generated MP4 files and Gemini API key; backup can be saved to local storage or a cloud-drive document provider
 - GitHub Actions debug APK build with JavaScript syntax and APK archive checks
 
 ## External setup needed later
@@ -25,7 +25,7 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - Voice playback is available on-device, but exportable narration tracks and audio/video mixing remain to be implemented.
 - YouTube publishing log is manual until a compliant creator-facing OAuth upload integration is configured.
 - The app does not yet fetch live channel analytics or live trends.
-- JSON backup does not include rendered MP4 files or the Gemini key; the key stays encrypted in Android Keystore and survives normal in-place app updates.
+- Secure backup requires the same password for restore; losing the password makes the archive unrecoverable. Gemini API key is additionally encrypted inside the backup and re-encrypted with the new phone's Android Keystore on restore.
 - Trend cards are starter ideas until the YouTube Data API is connected.
 - Analytics are not yet connected.
 
@@ -34,7 +34,7 @@ Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflo
 
 
 ## Current build
-- Version 1.3.8 (versionCode 8).
+- Version 1.3.8 (versionCode 12).
 - App interface is English; story and narration language can be selected separately as Urdu or Hindi.
 - Template stories and AI-generated story titles use the selected story language.
 - Script IDs are stable and are migrated into local storage; publishing plans are included in JSON backup/restore.
