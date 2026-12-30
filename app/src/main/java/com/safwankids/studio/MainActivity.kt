@@ -469,36 +469,75 @@ class MainActivity : Activity() {
             return
         }
         thread(name = "SafwanGemini") {
-            var connection: HttpURLConnection? = null
-            try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
-                connection = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 20000
-                    readTimeout = 60000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    setRequestProperty("x-goog-api-key", key)
+            var lastError = "AI story generation failed."
+            val models = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
+            var completed = false
+            for (model in models) {
+                for (attempt in 0..2) {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                        connection = (url.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 20000
+                            readTimeout = 60000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                            setRequestProperty("x-goog-api-key", key)
+                        }
+                        val body = JSONObject().put("contents", org.json.JSONArray().put(
+                            JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
+                        )).put("generationConfig", JSONObject().put("temperature", 0.85).put("maxOutputTokens", 4096))
+                        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                        val code = connection.responseCode
+                        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                        val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                        if (code !in 200..299) {
+                            val apiMessage = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                            lastError = apiMessage?.takeIf { it.isNotBlank() } ?: "Gemini request failed (HTTP $code)."
+                            val transient = code == 408 || code == 429 || code == 500 || code == 502 || code == 503 || code == 504
+                            if (!transient) throw IllegalStateException(lastError)
+                            if (attempt == 2) break
+                        } else {
+                            val response = JSONObject(raw)
+                            val generated = response.optJSONArray("candidates")?.optJSONObject(0)
+                                ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                                ?: throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
+                            if (generated.isBlank()) throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
+                            jsCallback("onGeminiStory", JSONObject.quote(generated))
+                            completed = true
+                            break
+                        }
+                    } catch (e: Exception) {
+                        lastError = e.message ?: "AI story generation failed."
+                        val transient = e is java.net.SocketTimeoutException ||
+                            e is java.net.ConnectException ||
+                            e is java.io.InterruptedIOException ||
+                            e is java.net.UnknownHostException ||
+                            lastError.contains("high demand", true) ||
+                            lastError.contains("overload", true)
+                        if (!transient) {
+                            jsCallback("onGeminiError", JSONObject.quote(lastError))
+                            return@thread
+                        }
+                        if (attempt == 2 && model == models.last()) {
+                            jsCallback("onGeminiError", JSONObject.quote("Gemini سروس اس وقت مصروف ہے۔ ایپ نے دوبارہ کوشش اور متبادل ماڈل بھی آزمایا، مگر جواب نہیں ملا۔ چند منٹ بعد دوبارہ کوشش کریں۔"))
+                            return@thread
+                        }
+                    } finally {
+                        connection?.disconnect()
+                    }
+                    if (!completed) {
+                        try { Thread.sleep(1500L * (1L shl attempt)) } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            jsCallback("onGeminiError", JSONObject.quote("AI درخواست منسوخ ہو گئی۔ دوبارہ کوشش کریں۔"))
+                            return@thread
+                        }
+                    }
                 }
-                val body = JSONObject().put("contents", org.json.JSONArray().put(
-                    JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
-                )).put("generationConfig", JSONObject().put("temperature", 0.85).put("maxOutputTokens", 4096))
-                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                if (code !in 200..299) {
-                    val message = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
-                    throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Gemini request failed (HTTP $code).")
-                }
-                val response = JSONObject(raw)
-                val text = response.optJSONArray("candidates")?.optJSONObject(0)
-                    ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-                    ?: throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
-                jsCallback("onGeminiStory", JSONObject.quote(text))
-            } catch (e: Exception) {
-                jsCallback("onGeminiError", JSONObject.quote(e.message ?: "AI story generation failed."))
-            } finally { connection?.disconnect() }
+                if (completed) break
+            }
+            if (!completed) jsCallback("onGeminiError", JSONObject.quote("Gemini کے دونوں ماڈل اس وقت دستیاب نہیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔"))
         }
     }
 
