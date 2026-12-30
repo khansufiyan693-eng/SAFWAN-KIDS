@@ -19,7 +19,7 @@
 <div class="section-title"><h3>مرکزی کردار</h3></div><div class="row"><span class="chip">🌸 ہانیہ</span><span class="chip">🧒 عمار خان</span><span class="chip">👶 سفوان</span><span class="chip">🧒 زیدان</span></div>
 </section>
 <section id="scripts" class="page"><div class="section-title"><h3>🎬 اسکرپٹ اسٹوڈیو</h3></div>
-<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>زمرہ</label><select id="category" class="field"><option>Adventure</option><option>اسلامی</option><option>Learning</option><option>Bedtime</option></select><label>کردار</label><div class="row"><span class="chip">ہانیہ</span><span class="chip">عمار خان</span><span class="chip">سفوان</span><span class="chip">زیدان</span></div><button class="btn" onclick="makeStory()">اسکرپٹ تیار کریں</button></div><div id="output"></div><div class="notice">یہ ابتدائی اسکرپٹ جنریٹر ہے؛ مکمل ویڈیو، اینیمیشن اور وائس رینڈرنگ اس ورژن میں شامل نہیں۔</div></section>
+<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>زمرہ</label><select id="category" class="field"><option>Adventure</option><option>اسلامی</option><option>Learning</option><option>Bedtime</option></select><label>کردار</label><div class="row"><span class="chip">ہانیہ</span><span class="chip">عمار خان</span><span class="chip">سفوان</span><span class="chip">زیدان</span></div><button class="btn" onclick="makeStory()">اسکرپٹ تیار کریں</button></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
 <section id="trends" class="page"><div class="section-title"><h3>🔥 ٹرینڈز اور آئیڈیاز</h3></div><div class="panel"><p>بچوں کے لیے مستقل کام آنے والے موضوعات:</p><div class="story">🌱 ماحول کی حفاظت اور درخت لگانا</div><div class="story">🤝 دوستی، شیئرنگ اور مدد کرنا</div><div class="story">🔢 کھیل کے ذریعے گنتی اور حروف</div><div class="story">🧼 صفائی، صحت اور روزمرہ عادتیں</div><div class="story">🧭 محفوظ اور تعلیمی مہمات</div><p class="notice">لائیو یوٹیوب ٹرینڈ ڈیٹا ابھی منسلک نہیں؛ یہ آئیڈیاز کی ابتدائی فہرست ہے۔</p></div></section>
 <section id="library" class="page"><div class="section-title"><h3>📚 محفوظ اسکرپٹس</h3></div><div id="saved"></div></section>
 <section id="channel" class="page"><div class="section-title"><h3>📈 چینل گروتھ</h3></div><div class="panel"><h3>YouTube پبلشنگ ریکارڈ</h3><label>ویڈیو کا عنوان</label><input id="ytTitle" class="field" placeholder="عنوان"><label>YouTube Video ID</label><input id="ytId" class="field" placeholder="ویڈیو ID"><button class="btn" onclick="recordUpload()">اپلوڈ ریکارڈ محفوظ کریں</button><div id="uploads"></div><p class="notice">یہ ریکارڈ ڈپلیکیٹ اندراج سے بچانے میں مدد کرتا ہے۔ اس ایپ ورژن میں خودکار YouTube اپلوڈ یا حقیقی Analytics کنکشن شامل نہیں۔</p></div><div class="panel"><h3>چینل چیک لسٹ</h3><p>✓ مستقل شیڈول رکھیں</p><p>✓ بچوں کے لیے محفوظ اور اصل مواد بنائیں</p><p>✓ عنوان اور تھمب نیل واضح رکھیں</p><p>✓ YouTube Studio میں حقیقی نتائج دیکھیں</p><button class="btn alt" onclick="window.location.href='https://studio.youtube.com'">YouTube Studio کھولیں</button></div></section>
@@ -48,7 +48,7 @@ function makeStory(){
  const parts=stories[lang]||stories.en;
  const text=parts.map((line,i)=>(i<parts.length-1?labels.scene+' '+(i+1)+': ':'')+line).join('\\n\\n');
  const obj={title,kind,cat,text,date:new Date().toLocaleString(),language:lang};
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+labels.save+'</button><button class="btn alt" onclick="copyText()">'+labels.copy+'</button><button class="btn alt" onclick="speakStory()">'+labels.voice+'</button><button class="btn alt" onclick="stopStoryVoice()">■</button></div></div>';
+ $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+labels.save+'</button><button class="btn alt" onclick="copyText()">'+labels.copy+'</button><button class="btn alt" onclick="speakStory()">'+labels.voice+'</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button><span id="videoStatus" class="muted"></span></div></div>';
  window.currentStory=obj;
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -93,6 +93,16 @@ function setLanguage(lang){
 }
 function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,currentAppLanguage());}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
 function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
+function createStoryVideo(){
+ if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
+ if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
+ $('videoStatus').textContent='Preparing video…';
+ window.AndroidTTS.createVideo(window.currentStory.title,window.currentStory.text);
+}
+window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
+window.onVideoReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');};
+window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
+
 function restoreLanguage(){const l=localStorage.getItem('sk_language')||'en';document.getElementById('language').value=l;setLanguage(l);}
 
 restoreLanguage();
