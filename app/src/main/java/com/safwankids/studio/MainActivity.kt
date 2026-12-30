@@ -112,7 +112,21 @@ class MainActivity : Activity() {
                 }
                 val result = tts?.setLanguage(locale)
                 if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.ENGLISH)
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "safwan-story")
+                var remaining = text
+                var part = 0
+                while (remaining.isNotEmpty()) {
+                    var end = minOf(3500, remaining.length)
+                    if (end < remaining.length) {
+                        val boundary = remaining.lastIndexOf(' ', end)
+                        if (boundary > 0) end = boundary
+                    }
+                    val chunk = remaining.substring(0, end).trim()
+                    if (chunk.isNotEmpty()) {
+                        tts?.speak(chunk, if (part == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "safwan-story-$part")
+                        part++
+                    }
+                    remaining = remaining.substring(end).trimStart()
+                }
             }
         }
         @JavascriptInterface
