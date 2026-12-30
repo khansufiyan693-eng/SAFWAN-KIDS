@@ -60,7 +60,8 @@ import android.content.ContentUris
 import android.media.MediaScannerConnection
 import java.io.File
 import java.io.FileInputStream
-import javax.crypto.CipherOutputStream
+import javax.crypto.Cipher
+import javax.crypto.MacOutputStream
 import javax.crypto.CipherInputStream
 import java.io.DataOutputStream
 import java.io.DataInputStream
@@ -168,7 +169,22 @@ class MainActivity : Activity() {
     private fun deriveBackupKey(password: String, salt: ByteArray): ByteArray {
         if (password.length < 8) throw IllegalArgumentException("Backup password must contain at least 8 characters.")
         val spec = PBEKeySpec(password.toCharArray(), salt, 180000, 256)
-        return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
+        return try {
+            try {
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            } catch (_: Exception) {
+                val mac = Mac.getInstance("HmacSHA256")
+                mac.init(SecretKeySpec(password.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+                val block = salt + byteArrayOf(0, 0, 0, 1)
+                var u = mac.doFinal(block)
+                val result = u.copyOf()
+                for (round in 2..180000) {
+                    u = mac.doFinal(u)
+                    for (i in result.indices) result[i] = (result[i].toInt() xor u[i].toInt()).toByte()
+                }
+                result
+            }
+        } finally { spec.clearPassword() }
     }
 
     private fun encryptBackupSecret(secret: String, password: String): ByteArray {
