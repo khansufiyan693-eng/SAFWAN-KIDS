@@ -9,6 +9,11 @@ import android.webkit.JavascriptInterface
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import android.view.ViewGroup
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -33,6 +38,11 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface
         fun stop() { runOnUiThread { tts?.stop() } }
+        @JavascriptInterface
+        fun copy(text: String) {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("SAFWAN KIDS", text))
+        }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +51,16 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                val uri = Uri.parse(url)
+                if (uri.scheme == "https" || uri.scheme == "http") {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    return true
+                }
+                return false
+            }
+        }
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(voiceBridge, "AndroidTTS")
         tts = TextToSpeech(this) { status -> ttsReady = status == TextToSpeech.SUCCESS }
