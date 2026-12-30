@@ -2,6 +2,9 @@ package com.safwankids.studio
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -43,6 +46,14 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var systemBackCallback: OnBackInvokedCallback? = null
+
+    private fun handleSystemBack() {
+        if (!::web.isInitialized || isFinishing) return
+        web.evaluateJavascript("(window.SAFWAN_SYSTEM_BACK ? window.SAFWAN_SYSTEM_BACK() : false)") { result ->
+            if (result != "true" && !isFinishing) finish()
+        }
+    }
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
     private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
@@ -347,6 +358,13 @@ class MainActivity : Activity() {
         setContentView(web)
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("file:///android_asset/index.html")
+        if (Build.VERSION.SDK_INT >= 33) {
+            systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                systemBackCallback!!
+            )
+        }
     }
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -380,10 +398,13 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { tts?.stop(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) systemBackCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        tts?.stop(); tts?.shutdown(); super.onDestroy()
+    }
     override fun onSaveInstanceState(outState: Bundle) { web.saveState(outState); super.onSaveInstanceState(outState) }
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        if (Build.VERSION.SDK_INT < 33) handleSystemBack() else super.onBackPressed()
     }
 }
