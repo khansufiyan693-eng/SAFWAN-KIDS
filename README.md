@@ -18,7 +18,7 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 ## External setup needed later
 - Gemini API key: AI-generated original scripts and scene planning
 - YouTube Data API key: current YouTube topic/trend research
-- YouTube OAuth Client ID and one-time channel authorization: upload videos and access private channel analytics
+- YouTube OAuth app registration, verified redirect URI and channel authorization are still required before a creator-facing upload integration can be implemented
 - No Firebase or multi-user login is required for the intended single-device personal-use setup.
 
 ## Current limitations
@@ -32,7 +32,7 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - Trend cards are starter ideas until the YouTube Data API is connected.
 
 ## Build
-Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflow uploads the `SAFWAN-KIDS-APK` artifact.
+Run **Build SAFWAN KIDS APK** in GitHub Actions. The workflow uploads `SAFWAN-KIDS-debug-APK` and, on the feature branch, `SAFWAN-KIDS-signed-release-APK`.
 
 
 ## Current build
