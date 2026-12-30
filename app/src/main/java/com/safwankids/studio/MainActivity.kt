@@ -119,7 +119,10 @@ class MainActivity : Activity() {
                     } finally {
                         surface.unlockCanvasAndPost(canvas)
                     }
-                    if (frame % 15 == 0) jsCallback("onVideoProgress", "${((index * duration + frame / 15) * 100 / (scenes.size * sceneSeconds + 2))}")
+                    if (frame % 15 == 0) {
+                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * sceneSeconds + frame / 15
+                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / (scenes.size * sceneSeconds + 2))}")
+                    }
                     Thread.sleep(frameMs)
                 }
             }
