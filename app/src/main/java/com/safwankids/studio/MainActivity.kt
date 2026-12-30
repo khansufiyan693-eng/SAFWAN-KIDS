@@ -836,6 +836,7 @@ class MainActivity : Activity() {
         val info = MediaCodec.BufferInfo()
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        val renderer = Safwan3DRenderer(width, height)
         val total = scenes.size + 1
         val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
         val silentFrameCount = (2 + scenes.size * sceneSeconds) * fps
@@ -879,7 +880,7 @@ class MainActivity : Activity() {
                 val sceneIndex = if (seconds < 2) 0 else min(scenes.size, 1 + (seconds - 2) / sceneSeconds)
                 val localFrame = if (sceneIndex == 0) frameNumber else ((seconds - 2) % sceneSeconds) * fps + frameNumber % fps
                 val frameText = if (sceneIndex == 0) title else scenes[sceneIndex - 1]
-                drawStoryFrame(canvas, frameText, sceneIndex, localFrame, total, language)
+                drawStoryFrame(canvas, renderer, frameText, sceneIndex, localFrame, total, language)
                 val inputIndex = codec.dequeueInputBuffer(10_000)
                 if (inputIndex < 0) throw IllegalStateException("Video encoder input queue timed out.")
                 val input = codec.getInputBuffer(inputIndex)
@@ -903,6 +904,7 @@ class MainActivity : Activity() {
                 muxer.writeSampleData(audioTrackIndex, audioBuffer, audioInfo)
             }
         } finally {
+            try { renderer.close() } catch (_: Exception) {}
             try { bitmap.recycle() } catch (_: Exception) {}
             try { codec.stop() } catch (_: Exception) {}
             codec.release()
@@ -938,33 +940,27 @@ class MainActivity : Activity() {
         return output
     }
 
-    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, language: String) {
+    private fun drawStoryFrame(c: Canvas, renderer: Safwan3DRenderer, text: String, scene: Int, frame: Int, total: Int, language: String) {
+        // Render the animated 3D world first; captions are composited on top for correct Urdu/Hindi script shaping.
+        c.drawBitmap(renderer.renderFrame(scene, frame), 0, 720, 0, 0, 720, 1280, false, null)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, 720f, 1280f, p)
-        p.shader = null
-        p.color = Color.argb(45,255,255,255)
-        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, p)
-        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame)
-        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3)
-        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6)
-        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9)
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
         p.textSize = 35f
-        c.drawText("SAFWAN KIDS", 360f, 545f, p)
+        p.setShadowLayer(5f, 1f, 2f, Color.DKGRAY)
+        c.drawText("SAFWAN KIDS", 360f, 95f, p)
         p.color = Color.rgb(255,231,164)
         p.textSize = 24f
-        c.drawText(if (language == "ur") "منظر ${scene + 1} / ${total}" else if (language == "hi") "दृश्य ${scene + 1} / ${total}" else "Scene ${scene + 1} / ${total}", 360f, 595f, p)
+        c.drawText(if (language == "ur") "منظر ${scene + 1} / ${total}" else if (language == "hi") "दृश्य ${scene + 1} / ${total}" else "Scene ${scene + 1} / ${total}", 360f, 140f, p)
         p.color = Color.WHITE
-        p.textSize = 31f
+        p.textSize = 30f
         p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        drawWrapped(c, text, 360f, 700f, 580f, 43f, p, 7)
-        p.color = Color.argb(210,255,255,255)
+        drawWrapped(c, text, 360f, 965f, 600f, 42f, p, 5)
+        p.color = Color.argb(230,255,255,255)
         p.textSize = 19f
         p.typeface = Typeface.DEFAULT
-        c.drawText(if (language == "ur") "ہانیہ • عمار خان • سفوان • زیدان" else if (language == "hi") "हानिया • अम्मार खान • सफवान • ज़ैदान" else "Hania • Ammar Khan • Safwan • Zaidan", 360f, 1190f, p)
+        c.drawText(if (language == "ur") "ہانیہ • عمار خان • سفوان • زیدان" else if (language == "hi") "हानिया • अम्मार खान • सफवान • ज़ैदान" else "Hania • Ammar Khan • Safwan • Zaidan", 360f, 1220f, p)
     }
 
     private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int) {
