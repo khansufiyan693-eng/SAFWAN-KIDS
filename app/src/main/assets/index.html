@@ -29,7 +29,19 @@
 const $=id=>document.getElementById(id);let saved=JSON.parse(localStorage.getItem('sk_saved')||'[]'),uploads=JSON.parse(localStorage.getItem('sk_uploads')||'[]');
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));if(id==='library')renderSaved();if(id==='channel')renderUploads();window.scrollTo(0,0)}
 function preset(cat){show('scripts');$('category').value=cat}
-function makeStory(){let topic=$('topic').value.trim()||'دوستی اور مدد';let kind=$('kind').value,cat=$('category').value;let title=topic+' | SAFWAN KIDS';let text='منظر 1: ہانیہ، عمار خان، سفوان اور زیدان ایک نئی جگہ پر پہنچتے ہیں۔\n\nمنظر 2: انہیں موضوع سے جڑا ایک دلچسپ مسئلہ نظر آتا ہے۔ سب مل کر غور کرتے ہیں اور ایک دوسرے کی مدد کرتے ہیں۔\n\nمنظر 3: بچے محفوظ اور سمجھدار طریقے سے مسئلے کا حل نکالتے ہیں۔\n\nسبق: '+topic+' ہمیں اچھا انسان بننے میں مدد دیتا ہے۔\n\nاختتام: اگر آپ کو ہماری کہانی پسند آئی تو Like کریں اور SAFWAN KIDS کو Subscribe کریں!';let obj={title,kind,cat,text,date:new Date().toLocaleString()};$('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button></div></div>';window.currentStory=obj}
+function makeStory(){
+let topic=$('topic').value.trim()||({en:'Friendship and helping others',hi:'दोस्ती और मदद',ur:'دوستی اور مدد'}[currentAppLanguage()]);
+let kind=$('kind').value,cat=$('category').value,lang=currentAppLanguage();
+let title=topic+' | SAFWAN KIDS';
+let text={
+en:'Scene 1: Hania, Ammar Khan, Safwan and Zaidan arrive at a new place.\\n\\nScene 2: They find an interesting problem. They think together and help one another.\\n\\nScene 3: The children solve the problem in a safe and smart way.\\n\\nLesson: '+topic+' helps us become better people.\\n\\nEnding: If you enjoyed our story, Like the video and Subscribe to SAFWAN KIDS!',
+hi:'सीन 1: हानिया, अम्मार खान, सफवान और ज़ैदान एक नई जगह पहुंचते हैं।\\n\\nसीन 2: उन्हें एक दिलचस्प समस्या मिलती है। वे मिलकर सोचते हैं और एक-दूसरे की मदद करते हैं।\\n\\nसीन 3: बच्चे सुरक्षित और समझदारी से समस्या का हल निकालते हैं।\\n\\nसीख: '+topic+' हमें अच्छा इंसान बनना सिखाता है।\\n\\nअंत: कहानी पसंद आई तो Like करें और SAFWAN KIDS को Subscribe करें!',
+ur:'منظر 1: ہانیہ، عمار خان، سفوان اور زیدان ایک نئی جگہ پر پہنچتے ہیں۔\\n\\nمنظر 2: انہیں ایک دلچسپ مسئلہ نظر آتا ہے۔ سب مل کر سوچتے ہیں اور ایک دوسرے کی مدد کرتے ہیں۔\\n\\nمنظر 3: بچے محفوظ اور سمجھدار طریقے سے مسئلے کا حل نکالتے ہیں۔\\n\\nسبق: '+topic+' ہمیں اچھا انسان بننے میں مدد دیتا ہے۔\\n\\nاختتام: اگر آپ کو ہماری کہانی پسند آئی تو Like کریں اور SAFWAN KIDS کو Subscribe کریں!'
+}[lang];
+let obj={title,kind,cat,text,date:new Date().toLocaleString()};
+let saveLabel={en:'Save',hi:'सेव करें',ur:'محفوظ کریں'}[lang],copyLabel={en:'Copy',hi:'कॉपी करें',ur:'کاپی کریں'}[lang];
+$('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+saveLabel+'</button><button class="btn alt" onclick="copyText()">'+copyLabel+'</button></div></div>';window.currentStory=obj
+}
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveCurrent(){if(!window.currentStory)return;saved.unshift(window.currentStory);localStorage.setItem('sk_saved',JSON.stringify(saved));alert('اسکرپٹ محفوظ ہوگیا')}
 function copyText(){if(window.currentStory)navigator.clipboard?.writeText(window.currentStory.text)}
