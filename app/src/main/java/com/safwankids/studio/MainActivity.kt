@@ -22,6 +22,9 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
 import android.media.MediaRecorder
@@ -43,12 +46,17 @@ import java.io.File
 import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.3.2"
+    private val currentVersionName = "1.3.3"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -77,6 +85,55 @@ class MainActivity : Activity() {
         }
     }
     private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
+
+    private fun geminiSecretKey(): SecretKey {
+        val alias = "safwan_gemini_api_key_v1"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun encryptGeminiKey(value: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, geminiSecretKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+    }
+
+    private fun decryptGeminiKey(value: String): String {
+        val raw = Base64.decode(value, Base64.NO_WRAP)
+        if (raw.size <= 12) throw IllegalStateException("محفوظ شدہ API key خراب ہے۔")
+        val iv = raw.copyOfRange(0, 12)
+        val encrypted = raw.copyOfRange(12, raw.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, geminiSecretKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun readGeminiKey(): String? {
+        val encrypted = settings.getString("gemini_api_key_enc", null)
+        if (!encrypted.isNullOrBlank()) return try { decryptGeminiKey(encrypted) } catch (_: Exception) { null }
+        val legacy = settings.getString("gemini_api_key", null)
+        if (legacy.isNullOrBlank()) return null
+        return try {
+            settings.edit().putString("gemini_api_key_enc", encryptGeminiKey(legacy))
+                .remove("gemini_api_key").apply()
+            legacy
+        } catch (_: Exception) {
+            legacy
+        }
+    }
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
 
@@ -148,7 +205,7 @@ class MainActivity : Activity() {
     }
 
     private fun requestGemini(prompt: String) {
-        val key = settings.getString("gemini_api_key", null)
+        val key = readGeminiKey()
         if (key.isNullOrBlank()) {
             jsCallback("onGeminiError", JSONObject.quote("پہلے چینل/سیٹنگز میں Gemini API key محفوظ کریں۔"))
             return
@@ -200,9 +257,9 @@ class MainActivity : Activity() {
             return try { manager.query(DownloadManager.Query().setFilterById(id)).use { cursor -> cursor.moveToFirst() && cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL } } catch (_: Exception) { false }
         }
         @JavascriptInterface
-        fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }
+        fun saveGeminiKey(key: String): Boolean = try { settings.edit().putString("gemini_api_key_enc", encryptGeminiKey(key.trim())).remove("gemini_api_key").apply(); true } catch (_: Exception) { false }
         @JavascriptInterface
-        fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()
+        fun hasGeminiKey(): Boolean = !readGeminiKey().isNullOrBlank()
         @JavascriptInterface
         fun generateStory(prompt: String) { requestGemini(prompt) }
         @JavascriptInterface

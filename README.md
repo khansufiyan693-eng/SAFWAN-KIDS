@@ -9,7 +9,7 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - On-device text-to-speech playback
 - Native animated MP4 story renderer with four cartoon-style characters
 - MP4 output saved to the phone's Movies/SAFWAN KIDS gallery folder
-- Personal JSON backup and restore for saved scripts and publishing records using Android file picker
+- Personal JSON backup and restore for saved scripts, serialized novels, upload history, publishing plans and language settings using Android file picker
 - GitHub Actions debug APK build with JavaScript syntax and APK archive checks
 
 ## External setup needed later
@@ -21,9 +21,18 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 ## Current limitations
 - Current MP4 renderer is a simple animated story-card video; it does not yet mix narration/music into the MP4 or create production-grade character animation.
 - Voice playback is available on-device, but exportable narration tracks and audio/video mixing remain to be implemented.
-- YouTube publishing log is manual until OAuth upload integration is added.
+- YouTube publishing log is manual until a compliant creator-facing OAuth upload integration is configured.
+- The app does not yet fetch live channel analytics or live trends.
+- JSON backup does not include rendered MP4 files or the Gemini key; the key stays encrypted in Android Keystore and survives normal in-place app updates.
 - Trend cards are starter ideas until the YouTube Data API is connected.
 - Analytics are not yet connected.
 
 ## Build
 Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflow uploads the `SAFWAN-KIDS-APK` artifact.
+
+
+## Current build
+- Version 1.3.3 (versionCode 7).
+- Script IDs are stable and are migrated into local storage; publishing plans are included in JSON backup/restore.
+- Gemini API key is encrypted at rest with Android Keystore and sent in the API request header.
+- Publishing plans require an explicit Made for Kids / Not Made for Kids audience declaration. This does not upload the video or set the audience on YouTube.
