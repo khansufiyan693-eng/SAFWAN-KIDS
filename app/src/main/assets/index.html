@@ -180,7 +180,7 @@ function saveGeminiKey(){
 function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'text':'password';}
 function generateAIStory(){
  const lang=currentStoryLanguage(),topic=$('topic').value.trim()||'دوستی، ایمانداری اور مدد';
- const kind=$('kind').value,category=$('category').value,contentFormat=$('contentFormat')?.value||'Islamic 3D cartoon story';
+ const kind=$('kind').value,category=$('category').value,contentFormat=$('contentFormat')?.value||'Islamic cartoon story';
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI کہانی Android ایپ میں دستیاب ہے۔';return;}
  $('aiStatus').textContent='Generating story…';
  const language=lang==='ur'?'صرف اردو رسم الخط':'केवल हिन्दी देवनागरी लिपि';
