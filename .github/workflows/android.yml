@@ -29,6 +29,18 @@ jobs:
         run: |
           python3 -c "from pathlib import Path; import re; s=Path('app/src/main/assets/index.html').read_text(); m=re.search(r'<script>([\\s\\S]*?)</script>', s); assert m, 'script block missing'; Path('/tmp/safwan-app.js').write_text(m.group(1))"
           node --check /tmp/safwan-app.js
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path('app/src/main/assets/index.html').read_text()
+          handlers = set(re.findall(r'onclick\\s*=\\s*[\"\\']\\s*([A-Za-z_$][\\w$]*)\\s*\\(', source))
+          declared = set(re.findall(r'\\bfunction\\s+([A-Za-z_$][\\w$]*)\\s*\\(', source))
+          declared.update(re.findall(r'window\\.([A-Za-z_$][\\w$]*)\\s*=\\s*function\\s*\\(', source))
+          missing = sorted(handlers - declared)
+          if missing:
+              raise SystemExit('Undefined inline click handlers: ' + ', '.join(missing))
+          print(f'Validated {len(handlers)} inline click handlers.')
+          PY
       - name: Verify APK archive
         run: |
           unzip -t app/build/outputs/apk/debug/app-debug.apk
