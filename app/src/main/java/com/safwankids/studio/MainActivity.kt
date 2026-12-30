@@ -48,7 +48,7 @@ import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.3.0"
+    private val currentVersionName = "1.3.1"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
