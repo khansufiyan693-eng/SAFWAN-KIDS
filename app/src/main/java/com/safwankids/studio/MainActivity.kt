@@ -282,23 +282,22 @@ class MainActivity : Activity() {
             val header = DataOutputStream(output)
             header.write("SAFWANBK".toByteArray(Charsets.US_ASCII))
             header.write(salt); header.write(iv); header.flush()
-            CipherOutputStream(header, cipher).use { encrypted ->
-                ZipOutputStream(encrypted).use { zip ->
-                    fun putBytes(name: String, bytes: ByteArray) {
-                        zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
-                    }
-                    putBytes("backup.json", json.toByteArray(Charsets.UTF_8))
-                    if (!key.isNullOrBlank()) putBytes("secrets/gemini.enc", encryptBackupSecret(key, password))
-                    if (root.exists()) root.walkTopDown().filter { it.isFile }.forEach { file ->
-                        val relative = file.relativeTo(root).invariantSeparatorsPath
-                        if (relative.isNotBlank() && !relative.startsWith("../")) {
-                            zip.putNextEntry(ZipEntry("media/$relative"))
-                            FileInputStream(file).use { it.copyTo(zip) }
-                            zip.closeEntry()
-                        }
-                    }
-                    addGalleryVideosToBackup(zip)
+            val encrypted = CipherOutputStream(header, cipher)
+            ZipOutputStream(encrypted).use { zip ->
+                fun putBytes(name: String, bytes: ByteArray) {
+                    zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
                 }
+                putBytes("backup.json", json.toByteArray(Charsets.UTF_8))
+                if (!key.isNullOrBlank()) putBytes("secrets/gemini.enc", encryptBackupSecret(key, password))
+                if (root.exists()) root.walkTopDown().filter { it.isFile }.forEach { file ->
+                    val relative = file.relativeTo(root).invariantSeparatorsPath
+                    if (relative.isNotBlank() && !relative.startsWith("../")) {
+                        zip.putNextEntry(ZipEntry("media/$relative"))
+                        FileInputStream(file).use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                }
+                addGalleryVideosToBackup(zip)
             }
         } ?: throw IllegalStateException("Could not create the backup archive.")
     }
