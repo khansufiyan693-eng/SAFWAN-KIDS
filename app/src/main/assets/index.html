@@ -180,7 +180,7 @@ window.onGeminiStory=function(text){
  }
  window.languageRetryDone=false;
  if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text};$('novelPreview').innerHTML='<div class="panel"><h3>Episode '+p.number+' — Preview</h3><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">Save Episode</button><button class="btn alt" onclick="speakNovelPart()">🔊 Play Voice</button></div></div>';$('novelStatus').textContent='Episode ready. Review it before saving.';return;}
- const title=($('topic').value.trim()||'SAFWAN KIDS Story')+' | SAFWAN KIDS';
+ const title=(lang==='hi'?'नई कहानी':'نئی کہانی')+' | SAFWAN KIDS';
  const obj={id:'script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),title,kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:lang,source:'Gemini AI'};
  window.currentStory=obj;
  $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">Save Script</button><button class="btn alt" onclick="copyText()">Copy</button><button class="btn alt" onclick="speakStory()">🔊 Play Voice</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button></div></div>';
