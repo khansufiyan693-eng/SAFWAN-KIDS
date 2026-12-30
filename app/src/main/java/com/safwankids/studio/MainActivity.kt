@@ -27,7 +27,12 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
-import android.media.MediaRecorder
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -54,6 +59,7 @@ import javax.crypto.spec.GCMParameterSpec
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.min
+import java.nio.ByteBuffer
 
 class MainActivity : Activity() {
     private val currentVersionName = "1.3.4"
@@ -358,46 +364,120 @@ class MainActivity : Activity() {
     }
 
     private fun renderMp4(file: File, title: String, scenes: List<String>, language: String) {
-        val recorder = MediaRecorder()
-        var surface: android.view.Surface? = null
-        try {
-            recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            recorder.setVideoSize(720, 1280)
-            recorder.setVideoFrameRate(15)
-            recorder.setVideoEncodingBitRate(2_500_000)
-            recorder.setOutputFile(file.absolutePath)
-            recorder.prepare()
-            surface = recorder.surface
-            recorder.start()
-            val total = scenes.size + 1
-            val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
-            val frameMs = 1000L / 15L
-            for (index in 0 until total) {
-                val text = if (index == 0) title else scenes[index - 1]
-                val duration = if (index == 0) 2 else sceneSeconds
-                val frames = duration * 15
-                for (frame in 0 until frames) {
-                    val canvas = surface.lockCanvas(null)
-                    try {
-                        drawStoryFrame(canvas, text, index, frame, total, language)
-                    } finally {
-                        surface.unlockCanvasAndPost(canvas)
+        val width = 720
+        val height = 1280
+        val fps = 15
+        val bitRate = 2_500_000
+        val mime = MediaFormat.MIMETYPE_VIDEO_AVC
+        val codecInfo = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
+            info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } &&
+                info.getCapabilitiesForType(mime).colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+        } ?: throw IllegalStateException("This phone does not provide a compatible H.264 video encoder.")
+        val codec = MediaCodec.createByCodecName(codecInfo.name)
+        val format = MediaFormat.createVideoFormat(mime, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+        }
+        val muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var muxerStarted = false
+        var trackIndex = -1
+        var encoderEos = false
+        val info = MediaCodec.BufferInfo()
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val total = scenes.size + 1
+        val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
+        val frameCount = (2 + scenes.size * sceneSeconds) * fps
+        fun drain(endOfStream: Boolean) {
+            var idleCount = 0
+            while (true) {
+                val outputIndex = codec.dequeueOutputBuffer(info, if (endOfStream) 10_000 else 0)
+                when {
+                    outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        if (!endOfStream || ++idleCount > 100) return
                     }
-                    if (frame % 15 == 0) {
-                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * sceneSeconds + frame / 15
-                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / (scenes.size * sceneSeconds + 2))}")
+                    outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        if (muxerStarted) throw IllegalStateException("Encoder output format changed unexpectedly.")
+                        trackIndex = muxer.addTrack(codec.outputFormat)
+                        muxer.start()
+                        muxerStarted = true
                     }
-                    Thread.sleep(frameMs)
+                    outputIndex >= 0 -> {
+                        val output = codec.getOutputBuffer(outputIndex)
+                            ?: throw IllegalStateException("Video encoder returned an empty output buffer.")
+                        if (info.size > 0 && muxerStarted && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            output.position(info.offset)
+                            output.limit(info.offset + info.size)
+                            muxer.writeSampleData(trackIndex, output, info)
+                        }
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) encoderEos = true
+                        codec.releaseOutputBuffer(outputIndex, false)
+                        if (encoderEos) return
+                    }
                 }
             }
-            recorder.stop()
-        } finally {
-            try { recorder.reset() } catch (_: Exception) {}
-            recorder.release()
-            surface?.release()
         }
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            for (frameNumber in 0 until frameCount) {
+                val seconds = frameNumber / fps
+                val sceneIndex = if (seconds < 2) 0 else min(scenes.size, 1 + (seconds - 2) / sceneSeconds)
+                val localFrame = if (sceneIndex == 0) frameNumber else ((seconds - 2) % sceneSeconds) * fps + frameNumber % fps
+                val frameText = if (sceneIndex == 0) title else scenes[sceneIndex - 1]
+                drawStoryFrame(canvas, frameText, sceneIndex, localFrame, total, language)
+                val inputIndex = codec.dequeueInputBuffer(10_000)
+                if (inputIndex < 0) throw IllegalStateException("Video encoder input queue timed out.")
+                val input = codec.getInputBuffer(inputIndex)
+                    ?: throw IllegalStateException("Video encoder input buffer is unavailable.")
+                input.clear()
+                val yuv = bitmapToNv12(bitmap)
+                if (yuv.size > input.remaining()) throw IllegalStateException("Rendered frame exceeds the encoder input buffer.")
+                input.put(yuv)
+                codec.queueInputBuffer(inputIndex, 0, yuv.size, frameNumber * 1_000_000L / fps, 0)
+                drain(false)
+                if (frameNumber % fps == 0) jsCallback("onVideoProgress", "${(frameNumber * 100 / frameCount)}")
+            }
+            val eosInput = codec.dequeueInputBuffer(10_000)
+            if (eosInput >= 0) codec.queueInputBuffer(eosInput, 0, 0, frameCount * 1_000_000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            drain(true)
+            if (!muxerStarted) throw IllegalStateException("The video encoder did not produce an MP4 track.")
+        } finally {
+            try { bitmap.recycle() } catch (_: Exception) {}
+            try { codec.stop() } catch (_: Exception) {}
+            codec.release()
+            if (muxerStarted) try { muxer.stop() } catch (_: Exception) {}
+            muxer.release()
+        }
+    }
+
+    private fun bitmapToNv12(bitmap: Bitmap): ByteArray {
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val output = ByteArray(width * height * 3 / 2)
+        var yIndex = 0
+        var uvIndex = width * height
+        for (row in 0 until height) {
+            for (col in 0 until width) {
+                val color = pixels[row * width + col]
+                val red = (color shr 16) and 0xff
+                val green = (color shr 8) and 0xff
+                val blue = color and 0xff
+                val y = ((66 * red + 129 * green + 25 * blue + 128) shr 8) + 16
+                output[yIndex++] = y.coerceIn(0, 255).toByte()
+                if (row % 2 == 0 && col % 2 == 0) {
+                    val u = ((-38 * red - 74 * green + 112 * blue + 128) shr 8) + 128
+                    val v = ((112 * red - 94 * green - 18 * blue + 128) shr 8) + 128
+                    output[uvIndex++] = u.coerceIn(0, 255).toByte()
+                    output[uvIndex++] = v.coerceIn(0, 255).toByte()
+                }
+            }
+        }
+        return output
     }
 
     private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, language: String) {
