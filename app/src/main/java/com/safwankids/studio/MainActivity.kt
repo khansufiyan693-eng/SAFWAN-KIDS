@@ -344,7 +344,8 @@ class MainActivity : Activity() {
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
-                    renderMp4(temp, safeTitle, scenes)
+                    val videoLanguage = when { script.any { it in '\u0600'..'\u06FF' } -> "ur"; script.any { it in '\u0900'..'\u097F' } -> "hi"; else -> "en" }
+                    renderMp4(temp, safeTitle, scenes, videoLanguage)
                     val savedUri = copyToGallery(temp, safeTitle)
                     jsCallback("onVideoReady", "\"${savedUri}\"")
                 } catch (e: Exception) {
@@ -356,7 +357,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderMp4(file: File, title: String, scenes: List<String>) {
+    private fun renderMp4(file: File, title: String, scenes: List<String>, language: String) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
         try {
@@ -380,7 +381,7 @@ class MainActivity : Activity() {
                 for (frame in 0 until frames) {
                     val canvas = surface.lockCanvas(null)
                     try {
-                        drawStoryFrame(canvas, text, index, frame, total)
+                        drawStoryFrame(canvas, text, index, frame, total, language)
                     } finally {
                         surface.unlockCanvasAndPost(canvas)
                     }
@@ -399,7 +400,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int) {
+    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, language: String) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 720f, 1280f, p)
@@ -417,7 +418,7 @@ class MainActivity : Activity() {
         c.drawText("SAFWAN KIDS", 360f, 545f, p)
         p.color = Color.rgb(255,231,164)
         p.textSize = 24f
-        c.drawText("Scene ${scene + 1} / ${total}", 360f, 595f, p)
+        c.drawText(if (language == "ur") "منظر ${scene + 1} / ${total}" else if (language == "hi") "दृश्य ${scene + 1} / ${total}" else "Scene ${scene + 1} / ${total}", 360f, 595f, p)
         p.color = Color.WHITE
         p.textSize = 31f
         p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -425,7 +426,7 @@ class MainActivity : Activity() {
         p.color = Color.argb(210,255,255,255)
         p.textSize = 19f
         p.typeface = Typeface.DEFAULT
-        c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
+        c.drawText(if (language == "ur") "ہانیہ • عمار خان • سفوان • زیدان" else if (language == "hi") "हानिया • अम्मार खान • सफवान • ज़ैदान" else "Hania • Ammar Khan • Safwan • Zaidan", 360f, 1190f, p)
     }
 
     private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int) {
