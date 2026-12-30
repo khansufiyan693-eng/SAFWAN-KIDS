@@ -137,9 +137,10 @@ class MainActivity : Activity() {
         p.shader = null
         p.color = Color.argb(45,255,255,255)
         for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, p)
-        drawCharacter(c, 155f, 330f, Color.rgb(255,190,210), frame)
-        drawCharacter(c, 360f, 310f, Color.rgb(112,215,236), frame + 3)
-        drawCharacter(c, 565f, 330f, Color.rgb(255,214,112), frame + 6)
+        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame)
+        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3)
+        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6)
+        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9)
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
