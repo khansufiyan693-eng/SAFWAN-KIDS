@@ -62,7 +62,7 @@ import kotlin.math.min
 import java.nio.ByteBuffer
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.3.4"
+    private val currentVersionName = "1.3.5"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
