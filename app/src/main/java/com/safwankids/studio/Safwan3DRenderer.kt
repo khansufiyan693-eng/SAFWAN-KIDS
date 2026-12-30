@@ -172,7 +172,7 @@ internal class Safwan3DRenderer(private val width: Int, private val height: Int)
         }
 
         val xPositions = floatArrayOf(-2.75f, -0.92f, 0.92f, 2.75f)
-        for (i in 0..3) drawCharacter(i, xPositions[i], t, scene)
+        for (i in 0..3) drawCharacter(i, xPositions[i], t, scene, snow, sea, space, school)
         GLES20.glFinish()
         rgba.position(0)
         GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, rgba)
@@ -198,7 +198,7 @@ internal class Safwan3DRenderer(private val width: Int, private val height: Int)
         drawSphere(x + 0.52f, 1.83f, z - 0.08f, 0.60f, 0.70f, 0.62f, floatArrayOf(0.16f,0.53f,0.24f,1f))
     }
 
-    private fun drawCharacter(index: Int, x: Float, time: Float, scene: Int) {
+    private fun drawCharacter(index: Int, x: Float, time: Float, scene: Int, snow: Boolean, sea: Boolean, space: Boolean, school: Boolean) {
         val phase = time * 5.2f + index * 1.3f
         val action = scene % 5
         val walk = if (action == 1 || action == 3) sin(phase) * 0.52f else sin(phase) * 0.10f
@@ -207,7 +207,7 @@ internal class Safwan3DRenderer(private val width: Int, private val height: Int)
         val leftArm = when (action) { 0 -> -62f - wave; 1 -> -28f - walk * 34f; 2 -> 48f; 3 -> -72f; else -> -18f }
         val rightArm = when (action) { 0 -> 62f + wave; 1 -> 28f + walk * 34f; 2 -> -68f; 3 -> 72f; else -> 18f }
         val skinColor = skin
-        val shirt = shirts[index]
+        val shirt = when { snow -> floatArrayOf(0.88f, 0.92f, 0.98f, 1f); sea -> floatArrayOf(0.18f, 0.72f, 0.88f, 1f); space -> floatArrayOf(0.40f, 0.38f, 0.82f, 1f); school -> floatArrayOf(0.22f, 0.38f, 0.82f, 1f); else -> shirts[index] }
         // Feet and legs swing independently to create a visible walk cycle.
         drawSphere(x - 0.23f, 0.34f, 0.03f, 0.19f, 0.24f, 0.30f, dark, 0f, 0f, walk * 24f)
         drawSphere(x + 0.23f, 0.34f, 0.03f, 0.19f, 0.24f, 0.30f, dark, 0f, 0f, -walk * 24f)
