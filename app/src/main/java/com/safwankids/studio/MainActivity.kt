@@ -502,6 +502,23 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun extractCharacterDialogue(value: String): List<Pair<String, String>> {
+        val linePattern = Regex("""^\\s*(Hania|Ammar Khan|Safwan|Zaidan)\\s*[:：]\\s*(.+?)\\s*$""", RegexOption.MULTILINE or RegexOption.IGNORE_CASE)
+        return linePattern.findAll(value).mapNotNull { match ->
+            val speaker = match.groupValues[1].trim()
+            val words = cleanNarrationText(match.groupValues[2]).trim()
+            if (words.isBlank()) null else speaker to words
+        }.toList()
+    }
+
+    private fun childPitch(speaker: String): Float = when (speaker.lowercase()) {
+        "hania" -> 1.20f
+        "ammar khan" -> 1.12f
+        "safwan" -> 1.27f
+        "zaidan" -> 1.16f
+        else -> 1.18f
+    }
+
     private fun cleanNarrationText(value: String): String {
         return value
             .replace(Regex("(?m)^\\s*(?:منظر|दृश्य|Scene)\\s*\\d+\\s*$"), "")
@@ -566,28 +583,32 @@ class MainActivity : Activity() {
                     jsCallback("onTtsError", JSONObject.quote(if (language == "hi") "Hindi voice is not installed on this phone. Install a Hindi text-to-speech voice in Android settings and try again." else "Urdu voice is not installed on this phone. Install an Urdu text-to-speech voice in Android settings and try again."))
                     return@runOnUiThread
                 }
-                val spokenText = cleanNarrationText(text)
-                var remaining = spokenText
-                var part = 0
-                while (remaining.isNotEmpty()) {
-                    var end = minOf(1800, remaining.length)
-                    if (end < remaining.length) {
-                        val sentenceBoundary = listOf('۔', '؟', '!', '?', '۔', '.', '،', ',')
-                            .map { remaining.lastIndexOf(it, end) }.maxOrNull() ?: -1
-                        val spaceBoundary = remaining.lastIndexOf(' ', end)
-                        end = when {
-                            sentenceBoundary > 700 -> sentenceBoundary + 1
-                            spaceBoundary > 0 -> spaceBoundary
-                            else -> end
-                        }
-                    }
-                    val chunk = remaining.substring(0, end).trim()
-                    if (chunk.isNotEmpty()) {
-                        tts?.speak(chunk, if (part == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "safwan-story-$part")
-                        part++
-                    }
-                    remaining = remaining.substring(end).trimStart()
+                val lines = extractCharacterDialogue(text)
+                if (lines.isEmpty()) {
+                    jsCallback("onTtsError", JSONObject.quote("اسکرپٹ میں بچوں کے نام کے ساتھ الگ مکالمے موجود نہیں۔ پہلے Hania:, Ammar Khan:, Safwan: یا Zaidan: کے مکالمے بنائیں؛ راوی کی آواز استعمال نہیں کی جائے گی۔"))
+                    return@runOnUiThread
                 }
+                var part = 0
+                lines.forEach { (speaker, dialogue) ->
+                    tts?.setPitch(childPitch(speaker))
+                    tts?.setSpeechRate(if (language == "ur" || language == "hi") 0.91f else 0.96f)
+                    var remaining = dialogue
+                    while (remaining.isNotEmpty()) {
+                        var end = minOf(900, remaining.length)
+                        if (end < remaining.length) {
+                            val boundary = listOf('۔', '؟', '!', '?', '.', '،', ',').map { remaining.lastIndexOf(it, end) }.maxOrNull() ?: -1
+                            val space = remaining.lastIndexOf(' ', end)
+                            end = if (boundary > 350) boundary + 1 else if (space > 0) space else end
+                        }
+                        val chunk = remaining.substring(0, end).trim()
+                        if (chunk.isNotEmpty()) {
+                            tts?.speak(chunk, if (part == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "safwan-child-$part")
+                            part++
+                        }
+                        remaining = remaining.substring(end).trimStart()
+                    }
+                }
+                configureNarrationVoice(tts ?: return@runOnUiThread, language)
             }
         }
         @JavascriptInterface
@@ -771,12 +792,15 @@ class MainActivity : Activity() {
                 else "English voice is not installed.")
         }
 
-        val parts = splitNarrationText(text)
-        if (parts.isEmpty()) throw IllegalStateException("The selected story has no narration text.")
+        val dialogue = extractCharacterDialogue(text)
+        if (dialogue.isEmpty()) throw IllegalStateException("اسکرپٹ میں بچوں کے الگ مکالمے نہیں ملے۔ راوی کی آواز کے بجائے Hania:, Ammar Khan:, Safwan: یا Zaidan: کے نام سے مکالمے لکھیں۔")
+        val parts = dialogue.flatMap { (speaker, words) -> splitNarrationText(words).map { speaker to it } }
         val wavParts = ArrayList<PcmWav>()
         val tempFiles = ArrayList<File>()
         try {
             parts.forEachIndexed { index, part ->
+                val speaker = part.first
+                val spokenPart = part.second
                 val partFile = File(cacheDir, "safwan_voice_${System.currentTimeMillis()}_${index}.wav")
                 tempFiles.add(partFile)
                 val completed = CountDownLatch(1)
@@ -801,7 +825,9 @@ class MainActivity : Activity() {
                                 }
                             }
                         })
-                        val result = engine.synthesizeToFile(part, Bundle(), partFile, utteranceId)
+                        engine.setPitch(childPitch(speaker))
+                        engine.setSpeechRate(if (language == "ur" || language == "hi") 0.91f else 0.96f)
+                        val result = engine.synthesizeToFile(spokenPart, Bundle(), partFile, utteranceId)
                         if (result != TextToSpeech.SUCCESS) {
                             failure = "Android could not start narration audio generation."
                             completed.countDown()
