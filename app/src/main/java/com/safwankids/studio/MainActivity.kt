@@ -56,6 +56,7 @@ import android.text.TextDirectionHeuristics
 import android.os.Environment
 import android.provider.MediaStore
 import android.content.ContentValues
+import android.content.ContentUris
 import android.media.MediaScannerConnection
 import java.io.File
 import java.io.FileInputStream
@@ -200,6 +201,60 @@ class MainActivity : Activity() {
     private fun backupMediaDirectory(): File =
         File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, "SAFWAN-KIDS")
 
+    private fun addGalleryVideosToBackup(zip: ZipOutputStream) {
+        if (Build.VERSION.SDK_INT < 29) return
+        val relativePath = Environment.DIRECTORY_MOVIES + "/SAFWAN KIDS/"
+        val projection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME)
+        contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, projection,
+            MediaStore.Video.Media.RELATIVE_PATH + " = ?", arrayOf(relativePath),
+            MediaStore.Video.Media.DATE_ADDED + " ASC")?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idColumn)
+                val name = File(cursor.getString(nameColumn) ?: "video_$id.mp4").name
+                val itemUri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                val input = contentResolver.openInputStream(itemUri) ?: continue
+                zip.putNextEntry(ZipEntry("gallery/$name"))
+                input.use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    private fun restoreGalleryVideo(zip: ZipInputStream, originalName: String) {
+        val safeName = File(originalName).name.take(140).ifBlank { "restored_video.mp4" }
+        if (Build.VERSION.SDK_INT >= 29) {
+            val dot = safeName.lastIndexOf('.')
+            val base = if (dot > 0) safeName.substring(0, dot) else safeName
+            val ext = if (dot > 0) safeName.substring(dot) else ".mp4"
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, base + "_restored_" + System.currentTimeMillis() + ext)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/SAFWAN KIDS")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val targetUri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not restore a video to Gallery.")
+            try {
+                contentResolver.openOutputStream(targetUri)?.use { zip.copyTo(it) }
+                    ?: throw IllegalStateException("Could not write restored Gallery video.")
+                values.clear(); values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                contentResolver.update(targetUri, values, null, null)
+            } catch (e: Exception) {
+                contentResolver.delete(targetUri, null, null)
+                throw e
+            }
+        } else {
+            val root = backupMediaDirectory()
+            if (!root.exists() && !root.mkdirs()) throw IllegalStateException("Could not prepare restored video folder.")
+            val target = File(root, safeName).canonicalFile
+            if (!target.path.startsWith(root.canonicalPath + File.separator)) throw IllegalStateException("Restored video path is invalid.")
+            FileOutputStream(target).use { zip.copyTo(it) }
+            MediaScannerConnection.scanFile(this, arrayOf(target.absolutePath), arrayOf("video/mp4"), null)
+        }
+    }
+
     private fun writeZipBackup(uri: Uri, json: String, password: String) {
         val root = backupMediaDirectory()
         val key = readGeminiKey()
@@ -226,6 +281,7 @@ class MainActivity : Activity() {
                             zip.closeEntry()
                         }
                     }
+                    addGalleryVideosToBackup(zip)
                 }
             }
         } ?: throw IllegalStateException("Could not create the backup archive.")
@@ -280,6 +336,11 @@ class MainActivity : Activity() {
                                         out.write(buffer, 0, count)
                                     }
                                 }
+                            }
+                            name.startsWith("gallery/") && !entry.isDirectory -> {
+                                val relative = name.removePrefix("gallery/")
+                                if (relative.isBlank()) throw IllegalStateException("Invalid Gallery video filename.")
+                                restoreGalleryVideo(zip, relative)
                             }
                         }
                         zip.closeEntry()
