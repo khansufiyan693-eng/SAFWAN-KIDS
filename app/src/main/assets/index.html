@@ -39,8 +39,8 @@ hi:'सीन 1: हानिया, अम्मार खान, सफवा�
 ur:'منظر 1: ہانیہ، عمار خان، سفوان اور زیدان ایک نئی جگہ پر پہنچتے ہیں۔\\n\\nمنظر 2: انہیں ایک دلچسپ مسئلہ نظر آتا ہے۔ سب مل کر سوچتے ہیں اور ایک دوسرے کی مدد کرتے ہیں۔\\n\\nمنظر 3: بچے محفوظ اور سمجھدار طریقے سے مسئلے کا حل نکالتے ہیں۔\\n\\nسبق: '+topic+' ہمیں اچھا انسان بننے میں مدد دیتا ہے۔\\n\\nاختتام: اگر آپ کو ہماری کہانی پسند آئی تو Like کریں اور SAFWAN KIDS کو Subscribe کریں!'
 }[lang];
 let obj={title,kind,cat,text,date:new Date().toLocaleString()};
-let saveLabel={en:'Save',hi:'सेव करें',ur:'محفوظ کریں'}[lang],copyLabel={en:'Copy',hi:'कॉपी करें',ur:'کاپی کریں'}[lang];
-$('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+saveLabel+'</button><button class="btn alt" onclick="copyText()">'+copyLabel+'</button></div></div>';window.currentStory=obj
+let saveLabel={en:'Save',hi:'सेव करें',ur:'محفوظ کریں'}[lang],copyLabel={en:'Copy',hi:'कॉपी करें',ur:'کاپی کریں'}[lang],speakLabel={en:'🔊 Play Voice',hi:'🔊 आवाज़ सुनें',ur:'🔊 آواز سنیں'}[lang];
+$('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+saveLabel+'</button><button class="btn alt" onclick="copyText()">'+copyLabel+'</button><button class="btn alt" onclick="speakStory()">'+speakLabel+'</button><button class="btn alt" onclick="stopStoryVoice()">■</button></div></div>';window.currentStory=obj
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveCurrent(){if(!window.currentStory)return;saved.unshift(window.currentStory);localStorage.setItem('sk_saved',JSON.stringify(saved));alert('اسکرپٹ محفوظ ہوگیا')}
@@ -76,6 +76,8 @@ function setLanguage(lang){
  document.querySelectorAll('#kind option').forEach(o=>{if(o.value==='Long Video')o.textContent=lang==='hi'?'लॉन्ग वीडियो':'Long Video';if(o.value==='Shorts')o.textContent=lang==='hi'?'शॉर्ट्स':'Shorts';});
  document.querySelectorAll('#category option').forEach(o=>{const v=o.value;o.textContent=lang==='hi'?({Adventure:'रोमांच',اسلامی:'इस्लामी',Learning:'सीखना',Bedtime:'सोने से पहले'}[v]||v):lang==='ur'?({Adventure:'ایڈونچر',اسلامی:'اسلامی',Learning:'سیکھنا',Bedtime:'سونے سے پہلے'}[v]||v):({Adventure:'Adventure',اسلامی:'Islamic',Learning:'Learning',Bedtime:'Bedtime'}[v]||v);});
 }
+function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,currentAppLanguage());}else{alert('Voice playback is available in the Android app.');}}
+function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
 function restoreLanguage(){const l=localStorage.getItem('sk_language')||'en';document.getElementById('language').value=l;setLanguage(l);}
 
 restoreLanguage();
