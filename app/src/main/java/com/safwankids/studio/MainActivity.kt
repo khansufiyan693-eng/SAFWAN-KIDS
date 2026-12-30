@@ -85,7 +85,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.3.9"
+    private val currentVersionName = "1.4.0"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
