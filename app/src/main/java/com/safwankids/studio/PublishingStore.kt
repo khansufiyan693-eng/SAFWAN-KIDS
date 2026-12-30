@@ -14,14 +14,6 @@ data class PublishTarget(
     val remoteUrl: String? = null,
     val error: String? = null
 ) {
-    companion object {
-        const val STATUS_CREDENTIALS_PENDING = "credentials_pending"
-        const val STATUS_READY = "ready"
-        const val STATUS_UPLOADING = "uploading"
-        const val STATUS_PUBLISHED = "published"
-        const val STATUS_FAILED = "failed"
-    }
-
     fun toJson() = JSONObject()
         .put("platform", platform)
         .put("status", status)
@@ -30,6 +22,12 @@ data class PublishTarget(
         .put("error", error ?: JSONObject.NULL)
 
     companion object {
+        const val STATUS_CREDENTIALS_PENDING = "credentials_pending"
+        const val STATUS_READY = "ready"
+        const val STATUS_UPLOADING = "uploading"
+        const val STATUS_PUBLISHED = "published"
+        const val STATUS_FAILED = "failed"
+
         fun fromJson(value: JSONObject) = PublishTarget(
             platform = value.optString("platform"),
             status = value.optString("status", STATUS_CREDENTIALS_PENDING),
@@ -39,7 +37,6 @@ data class PublishTarget(
         )
     }
 }
-
 data class PublishPlan(
     val id: String,
     val scriptId: String,
