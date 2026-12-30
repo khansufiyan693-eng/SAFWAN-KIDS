@@ -21,6 +21,10 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.Layout
+import android.text.TextDirectionHeuristics
 import android.os.Environment
 import android.provider.MediaStore
 import android.content.ContentValues
@@ -186,18 +190,18 @@ class MainActivity : Activity() {
     }
 
     private fun drawWrapped(c: Canvas, value: String, centerX: Float, startY: Float, maxWidth: Float, lineHeight: Float, paint: Paint, maxLines: Int) {
-        val words = value.replace(Regex("\\s+"), " ").split(" ")
-        val lines = mutableListOf<String>()
-        var line = ""
-        for (word in words) {
-            val candidate = if (line.isEmpty()) word else "$line $word"
-            if (paint.measureText(candidate) > maxWidth && line.isNotEmpty()) {
-                lines.add(line); line = word
-            } else line = candidate
-        }
-        if (line.isNotEmpty()) lines.add(line)
-        paint.textAlign = Paint.Align.CENTER
-        lines.take(maxLines).forEachIndexed { i, s -> c.drawText(s, centerX, startY + i * lineHeight, paint) }
+        val textPaint = TextPaint(paint)
+        val layout = StaticLayout.Builder.obtain(value, 0, value.length, textPaint, maxWidth.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+            .setIncludePad(false)
+            .setLineSpacing(lineHeight * 0.08f, 1.0f)
+            .setMaxLines(maxLines)
+            .build()
+        c.save()
+        c.translate(centerX - maxWidth / 2f, startY - 28f)
+        layout.draw(c)
+        c.restore()
     }
 
     private fun copyToGallery(source: File, title: String): String {
