@@ -503,7 +503,7 @@ class MainActivity : Activity() {
     }
 
     private fun extractCharacterDialogue(value: String): List<Pair<String, String>> {
-        val linePattern = Regex("""^\\s*(Hania|Ammar Khan|Safwan|Zaidan)\\s*[:：]\\s*(.+?)\\s*$""", RegexOption.MULTILINE or RegexOption.IGNORE_CASE)
+        val linePattern = Regex("""^\s*(Hania|Ammar Khan|Safwan|Zaidan)\s*[:：]\s*(.+?)\s*$""", RegexOption.MULTILINE or RegexOption.IGNORE_CASE)
         return linePattern.findAll(value).mapNotNull { match ->
             val speaker = match.groupValues[1].trim()
             val words = cleanNarrationText(match.groupValues[2]).trim()
