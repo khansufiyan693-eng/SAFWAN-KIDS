@@ -69,7 +69,7 @@ class MainActivity : Activity() {
     private val currentVersionName = "1.3.5"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
-    private var ttsReady = false
+    @Volatile private var ttsReady = false
     private var systemBackCallback: OnBackInvokedCallback? = null
 
     private fun handleSystemBack() {
@@ -375,6 +375,9 @@ class MainActivity : Activity() {
         val completed = CountDownLatch(1)
         var failure: String? = null
         val utteranceId = "safwan-video-${System.currentTimeMillis()}"
+        val readyDeadline = System.currentTimeMillis() + 15000L
+        while (!ttsReady && System.currentTimeMillis() < readyDeadline) Thread.sleep(100)
+        if (!ttsReady) throw IllegalStateException("Android text-to-speech is still starting. Please try again.")
         runOnUiThread {
             try {
                 val engine = tts ?: throw IllegalStateException("Android text-to-speech is not available.")
@@ -487,7 +490,7 @@ class MainActivity : Activity() {
                             output.position(info.offset)
                             output.limit(info.offset + info.size)
                             output.get(bytes)
-                            samples.add(EncodedAudioSample(bytes, info.presentationTimeUs, info.flags))
+                            samples.add(EncodedAudioSample(bytes, info.presentationTimeUs, 0))
                         }
                         if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputEnded = true
                         codec.releaseOutputBuffer(outputIndex, false)
@@ -598,7 +601,7 @@ class MainActivity : Activity() {
             val audioInfo = MediaCodec.BufferInfo()
             for (sample in narration.samples) {
                 val audioBuffer = ByteBuffer.wrap(sample.bytes)
-                audioInfo.set(0, sample.bytes.size, sample.ptsUs, sample.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG.inv())
+                audioInfo.set(0, sample.bytes.size, sample.ptsUs, sample.flags)
                 muxer.writeSampleData(audioTrackIndex, audioBuffer, audioInfo)
             }
         } finally {
