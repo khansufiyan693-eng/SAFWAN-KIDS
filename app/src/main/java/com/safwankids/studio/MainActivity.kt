@@ -192,6 +192,13 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun installDownloadedUpdate() { runOnUiThread { installDownloadedUpdate() } }
         @JavascriptInterface
+        fun hasDownloadedUpdate(): Boolean {
+            val id = settings.getLong("update_download_id", -1L)
+            if (id < 0) return false
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            return try { manager.query(DownloadManager.Query().setFilterById(id)).use { cursor -> cursor.moveToFirst() && cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL } } catch (_: Exception) { false }
+        }
+        @JavascriptInterface
         fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }
         @JavascriptInterface
         fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()
