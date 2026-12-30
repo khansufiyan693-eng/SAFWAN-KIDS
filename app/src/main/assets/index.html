@@ -44,7 +44,7 @@ function makeStory(){
  ? ['ہانیہ، عمار خان، سفوان اور زیدان ایک خوبصورت جگہ پر جاتے ہیں۔','انہیں ایک مسئلہ نظر آتا ہے اور وہ سب کی بات غور سے سنتے ہیں۔','ہر بچہ اپنی تجویز دیتا ہے۔ سب مل کر ایک آسان منصوبہ بناتے ہیں۔','وہ محفوظ طریقے سے منصوبے پر عمل کرتے ہیں اور مسئلہ حل کر لیتے ہیں۔','سب سیکھتے ہیں کہ '+topic+' ہماری دنیا کو بہتر بنا سکتا ہے۔']
  : ['ہانیہ، عمار خان، سفوان اور زیدان کے سامنے ایک چھوٹا سا چیلنج آتا ہے۔','وہ ایک دوسرے کی مدد کرتے ہیں اور سمجھداری سے حل نکالتے ہیں۔','سبق: '+topic+'۔ کہانی پسند آئی تو Like اور Subscribe کریں!']
  };
- const labels={en:{scene:'Scene',lesson:'Lesson',end:'Ending',save:'Save',copy:'Copy',voice:'🔊 Play Voice',video:'🎞 Create MP4 Video'},hi:{scene:'सीन',lesson:'सीख',end:'अंत',save:'सेव करें',copy:'कॉपी करें',voice:'🔊 आवाज़ सुनें',video:'🎞 MP4 वीडियो बनाएं'},ur:{scene:'منظر',lesson:'سبق',end:'اختتام',save:'محفوظ کریں',copy:'کاپی کریں',voice:'🔊 آواز سنیں'}}[lang];
+ const labels={en:{scene:'Scene',lesson:'Lesson',end:'Ending',save:'Save',copy:'Copy',voice:'🔊 Play Voice',video:'🎞 Create MP4 Video'},hi:{scene:'सीन',lesson:'सीख',end:'अंत',save:'सेव करें',copy:'कॉपी करें',voice:'🔊 आवाज़ सुनें',video:'🎞 MP4 वीडियो बनाएं'},ur:{scene:'منظر',lesson:'سبق',end:'اختتام',save:'محفوظ کریں',copy:'کاپی کریں',voice:'🔊 آواز سنیں',video:'🎞 MP4 ویڈیو بنائیں'}}[lang];
  const parts=stories[lang]||stories.en;
  const text=parts.map((line,i)=>(i<parts.length-1?labels.scene+' '+(i+1)+': ':'')+line).join('\n\n');
  const obj={title,kind,cat,text,date:new Date().toLocaleString(),language:lang};
