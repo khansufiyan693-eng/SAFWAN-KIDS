@@ -61,7 +61,8 @@ import android.media.MediaScannerConnection
 import java.io.File
 import java.io.FileInputStream
 import javax.crypto.Cipher
-import javax.crypto.MacOutputStream
+import javax.crypto.Mac
+import javax.crypto.CipherOutputStream
 import javax.crypto.CipherInputStream
 import java.io.DataOutputStream
 import java.io.DataInputStream
@@ -69,7 +70,6 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
-import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
