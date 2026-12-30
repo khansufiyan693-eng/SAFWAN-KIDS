@@ -10,6 +10,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import android.view.ViewGroup
 import android.content.ClipData
@@ -57,9 +58,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.min
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class MainActivity : Activity() {
     private val currentVersionName = "1.3.5"
@@ -363,7 +367,150 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private data class EncodedAudioSample(val bytes: ByteArray, val ptsUs: Long, val flags: Int)
+    private data class EncodedNarration(val format: MediaFormat, val samples: List<EncodedAudioSample>, val durationUs: Long)
+
+    private fun synthesizeNarrationWav(text: String, language: String, output: File) {
+        val completed = CountDownLatch(1)
+        var failure: String? = null
+        val utteranceId = "safwan-video-${System.currentTimeMillis()}"
+        runOnUiThread {
+            try {
+                val engine = tts ?: throw IllegalStateException("Android text-to-speech is not available.")
+                val locale = when (language) {
+                    "ur" -> Locale("ur", "PK")
+                    "hi" -> Locale("hi", "IN")
+                    else -> Locale("en", "IN")
+                }
+                val languageResult = engine.setLanguage(locale)
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    throw IllegalStateException(if (language == "hi") "Hindi voice is not installed. Install a Hindi voice in Android text-to-speech settings." else if (language == "ur") "Urdu voice is not installed. Install an Urdu voice in Android text-to-speech settings." else "English voice is not installed.")
+                }
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { if (id == utteranceId) completed.countDown() }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) { if (id == utteranceId) { failure = "Narration synthesis failed."; completed.countDown() } }
+                    override fun onError(id: String?, errorCode: Int) { if (id == utteranceId) { failure = "Narration synthesis failed (code $errorCode)."; completed.countDown() } }
+                })
+                val result = engine.synthesizeToFile(text, Bundle(), output, utteranceId)
+                if (result != TextToSpeech.SUCCESS) {
+                    failure = "Android could not create the narration audio."
+                    completed.countDown()
+                }
+            } catch (e: Exception) {
+                failure = e.message ?: "Narration could not be generated."
+                completed.countDown()
+            }
+        }
+        if (!completed.await(120, TimeUnit.SECONDS)) throw IllegalStateException("Narration took too long. Please try a shorter script.")
+        failure?.let { throw IllegalStateException(it) }
+        if (!output.exists() || output.length() < 48) throw IllegalStateException("Narration audio file is empty.")
+    }
+
+    private fun encodeNarrationAac(wavFile: File): EncodedNarration {
+        val wav = wavFile.readBytes()
+        if (wav.size < 44 || String(wav, 0, 4, Charsets.US_ASCII) != "RIFF" || String(wav, 8, 4, Charsets.US_ASCII) != "WAVE") {
+            throw IllegalStateException("Android returned an unsupported narration audio format.")
+        }
+        val header = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
+        var offset = 12
+        var channels = 0
+        var sampleRate = 0
+        var bitsPerSample = 0
+        var audioFormat = 0
+        var pcmOffset = -1
+        var pcmLength = 0
+        while (offset + 8 <= wav.size) {
+            val chunkName = String(wav, offset, 4, Charsets.US_ASCII)
+            val chunkSize = header.getInt(offset + 4).coerceAtLeast(0)
+            val dataStart = offset + 8
+            if (dataStart + chunkSize > wav.size) break
+            if (chunkName == "fmt " && chunkSize >= 16) {
+                audioFormat = header.getShort(dataStart).toInt() and 0xffff
+                channels = header.getShort(dataStart + 2).toInt() and 0xffff
+                sampleRate = header.getInt(dataStart + 4)
+                bitsPerSample = header.getShort(dataStart + 14).toInt() and 0xffff
+            } else if (chunkName == "data") {
+                pcmOffset = dataStart
+                pcmLength = chunkSize
+                break
+            }
+            offset = dataStart + chunkSize + (chunkSize and 1)
+        }
+        if (audioFormat != 1 || bitsPerSample != 16 || channels !in 1..2 || sampleRate !in 8000..48000 || pcmOffset < 0 || pcmLength <= 0) {
+            throw IllegalStateException("Narration audio must be 16-bit PCM; this phone's TTS engine returned an unsupported format.")
+        }
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, 96000)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+        }
+        val samples = ArrayList<EncodedAudioSample>()
+        var outputFormat: MediaFormat? = null
+        var inputOffset = 0
+        var inputEnded = false
+        var outputEnded = false
+        val info = MediaCodec.BufferInfo()
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            while (!outputEnded) {
+                if (!inputEnded) {
+                    val inputIndex = codec.dequeueInputBuffer(10_000)
+                    if (inputIndex >= 0) {
+                        val input = codec.getInputBuffer(inputIndex) ?: throw IllegalStateException("AAC encoder input buffer is unavailable.")
+                        input.clear()
+                        val remaining = pcmLength - inputOffset
+                        if (remaining <= 0) {
+                            codec.queueInputBuffer(inputIndex, 0, 0, (pcmLength.toLong() * 1_000_000L) / (sampleRate.toLong() * channels * 2L), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputEnded = true
+                        } else {
+                            val count = minOf(remaining, input.remaining())
+                            input.put(wav, pcmOffset + inputOffset, count)
+                            val pts = (inputOffset.toLong() * 1_000_000L) / (sampleRate.toLong() * channels * 2L)
+                            codec.queueInputBuffer(inputIndex, 0, count, pts, 0)
+                            inputOffset += count
+                        }
+                    }
+                }
+                val outputIndex = codec.dequeueOutputBuffer(info, 10_000)
+                when {
+                    outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {}
+                    outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> outputFormat = codec.outputFormat
+                    outputIndex >= 0 -> {
+                        val output = codec.getOutputBuffer(outputIndex) ?: throw IllegalStateException("AAC encoder returned an empty buffer.")
+                        if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            val bytes = ByteArray(info.size)
+                            output.position(info.offset)
+                            output.limit(info.offset + info.size)
+                            output.get(bytes)
+                            samples.add(EncodedAudioSample(bytes, info.presentationTimeUs, info.flags))
+                        }
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputEnded = true
+                        codec.releaseOutputBuffer(outputIndex, false)
+                    }
+                }
+            }
+        } finally {
+            try { codec.stop() } catch (_: Exception) {}
+            codec.release()
+        }
+        val finalFormat = outputFormat ?: throw IllegalStateException("AAC encoder did not provide an output format.")
+        if (samples.isEmpty()) throw IllegalStateException("Narration could not be encoded.")
+        return EncodedNarration(finalFormat, samples, samples.last().ptsUs)
+    }
+
     private fun renderMp4(file: File, title: String, scenes: List<String>, language: String) {
+        val narrationWav = File(cacheDir, "safwan_narration_${System.currentTimeMillis()}.wav")
+        val narration = try {
+            synthesizeNarrationWav(scenes.joinToString("\n\n"), language, narrationWav)
+            encodeNarrationAac(narrationWav)
+        } finally {
+            if (narrationWav.exists()) narrationWav.delete()
+        }
         val width = 720
         val height = 1280
         val fps = 15
@@ -383,13 +530,16 @@ class MainActivity : Activity() {
         val muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var muxerStarted = false
         var trackIndex = -1
+        var audioTrackIndex = -1
         var encoderEos = false
         val info = MediaCodec.BufferInfo()
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val total = scenes.size + 1
         val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
-        val frameCount = (2 + scenes.size * sceneSeconds) * fps
+        val silentFrameCount = (2 + scenes.size * sceneSeconds) * fps
+        val narratedFrameCount = ((narration.durationUs + 1_000_000L) * fps / 1_000_000L).toInt()
+        val frameCount = maxOf(silentFrameCount, narratedFrameCount)
         fun drain(endOfStream: Boolean) {
             var idleCount = 0
             while (true) {
@@ -401,6 +551,7 @@ class MainActivity : Activity() {
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         if (muxerStarted) throw IllegalStateException("Encoder output format changed unexpectedly.")
                         trackIndex = muxer.addTrack(codec.outputFormat)
+                        audioTrackIndex = muxer.addTrack(narration.format)
                         muxer.start()
                         muxerStarted = true
                     }
@@ -443,7 +594,13 @@ class MainActivity : Activity() {
             val eosInput = codec.dequeueInputBuffer(10_000)
             if (eosInput >= 0) codec.queueInputBuffer(eosInput, 0, 0, frameCount * 1_000_000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             drain(true)
-            if (!muxerStarted) throw IllegalStateException("The video encoder did not produce an MP4 track.")
+            if (!muxerStarted || audioTrackIndex < 0) throw IllegalStateException("The video or narration encoder did not produce an MP4 track.")
+            val audioInfo = MediaCodec.BufferInfo()
+            for (sample in narration.samples) {
+                val audioBuffer = ByteBuffer.wrap(sample.bytes)
+                audioInfo.set(0, sample.bytes.size, sample.ptsUs, sample.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG.inv())
+                muxer.writeSampleData(audioTrackIndex, audioBuffer, audioInfo)
+            }
         } finally {
             try { bitmap.recycle() } catch (_: Exception) {}
             try { codec.stop() } catch (_: Exception) {}
