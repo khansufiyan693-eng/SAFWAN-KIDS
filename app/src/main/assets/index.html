@@ -44,7 +44,7 @@ function makeStory(){
   'चारों बच्चे डिब्बे को ध्यान से देखते हैं। कोई जल्दबाज़ी नहीं करता। वे आसपास सुराग ढूँढ़ते हैं और एक-दूसरे की बातें ध्यान से सुनते हैं।',
   'उन्हें तीन रंगीन निशान मिलते हैं। हर निशान एक छोटी पहेली है। हानिया ध्यान से पढ़ती है, अम्मार रास्ता पहचानता है, सफवान चित्रों को जोड़ता है और ज़ैदान सही क्रम ढूँढ़ता है।',
   'आख़िरकार वे मिलकर पहेली सुलझा लेते हैं। डिब्बे में खज़ाना नहीं, बल्कि एक सुंदर संदेश और बीजों का छोटा पैकेट होता है: मिल-जुलकर किया गया अच्छा काम सबसे बड़ा इनाम है।',
-  'चारों बच्चे बीज लगाते हैं और वादा करते हैं कि वे रोज़ पौधों की देखभाल करेंगे। उन्हें समझ आता है कि '+topic+' से दुनिया और बेहतर बन सकती है।'
+  'चारों बच्चे बीज लगाते हैं और वादा करते हैं कि वे रोज़ पौधों की देखभाल करेंगे। उन्हें समझ आता है कि अच्छे काम दुनिया को बेहतर बना सकते हैं।'
  ]:[
   'ایک صبح '+cast+' کو راستے میں ایک چھوٹا سا پراسرار ڈبہ ملتا ہے۔ اس پر لکھا ہوتا ہے: اسے تبھی کھولنا جب سب مل کر کام کریں۔',
   'چاروں بچے ڈبے کو غور سے دیکھتے ہیں۔ کوئی جلدبازی نہیں کرتا۔ وہ آس پاس سراغ تلاش کرتے ہیں اور ایک دوسرے کی بات توجہ سے سنتے ہیں۔',
@@ -186,12 +186,12 @@ window.onGeminiStory=function(text){
  $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">Save Script</button><button class="btn alt" onclick="copyText()">Copy</button><button class="btn alt" onclick="speakStory()">🔊 Play Voice</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button></div></div>';
  $('aiStatus').textContent='AI script generated ✓';
 };
-window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='Episode بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
+window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='Episode generation failed: '+message;}else $('aiStatus').textContent='AI error: '+message;};
 
-function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,window.currentStory.language||currentStoryLanguage());}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
+function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,window.currentStory.language||currentStoryLanguage());}else{alert('Voice playback is available in the Android app.');}}
 function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
 function createStoryVideo(){
- if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'Generate a script first.'})[currentAppLanguage()]);return}
+ if(!window.currentStory){alert('Generate a script first.');return}
  if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
  $('videoStatus').textContent='Preparing video…';
  window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text);
