@@ -29,7 +29,7 @@ data class PublishTarget(
         .put("remoteUrl", remoteUrl ?: JSONObject.NULL)
         .put("error", error ?: JSONObject.NULL)
 
-    companion object Parser {
+    companion object {
         fun fromJson(value: JSONObject) = PublishTarget(
             platform = value.optString("platform"),
             status = value.optString("status", STATUS_CREDENTIALS_PENDING),
