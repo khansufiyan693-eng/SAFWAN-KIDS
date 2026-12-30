@@ -53,7 +53,7 @@ function setLanguage(lang){
  document.body.style.direction=lang==='ur'?'rtl':'ltr';
  const dict=languageText[lang]||languageText.en;
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
- let node;while(node=walker.nextNode()){if(node.parentElement.closest('script,style,select'))continue;const old=node.nodeValue.trim();if(dict[old])node.nodeValue=node.nodeValue.replace(old,dict[old]);}
+ let node;while(node=walker.nextNode()){if(node.parentElement.closest('script,style,select'))continue;if(node.__skOriginal===undefined)node.__skOriginal=node.nodeValue;const base=node.__skOriginal,trim=base.trim();node.nodeValue=dict[trim]?base.replace(trim,dict[trim]):base;}
  const placeholders={"مثلاً ایمانداری کی طاقت":lang==='hi'?'जैसे: ईमानदारी की ताकत':lang==='ur'?'مثلاً ایمانداری کی طاقت':'Example: honesty matters',"عنوان":lang==='hi'?'टाइटल':lang==='ur'?'عنوان':'Title',"ویڈیو ID":'Video ID'};
  document.querySelectorAll('[placeholder]').forEach(el=>{const p=el.getAttribute('placeholder');if(placeholders[p])el.setAttribute('placeholder',placeholders[p]);});
  document.querySelectorAll('#kind option').forEach(o=>{if(o.value==='Long Video')o.textContent=lang==='hi'?'लॉन्ग वीडियो':'Long Video';if(o.value==='Shorts')o.textContent=lang==='hi'?'शॉर्ट्स':'Shorts';});
