@@ -207,8 +207,15 @@ function createNextStoryPreview(){
   return;
  }
  const item=window.storyPreviewQueue[window.storyPreviewCurrent];
- const scenes=item.story.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).slice(0,2);
- if(!scenes.length){$('storyPreview'+item.index).textContent='Preview could not be prepared.';createNextStoryPreview();return;}
+ const blocks=item.story.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean);
+ const sceneHead=/^(?:🏫|🌲|🌊|❄️|🚀|🌧️|🌙|🏠|🏙️|🌳)/u;
+ let scenes=blocks.filter(x=>sceneHead.test(x));
+ if(scenes.length<2){
+  const byHeading=item.story.split(/\\n(?=\\s*(?:🏫|🌲|🌊|❄️|🚀|🌧️|🌙|🏠|🏙️|🌳))/u).map(x=>x.trim()).filter(x=>sceneHead.test(x));
+  if(byHeading.length)scenes=byHeading;
+ }
+ scenes=scenes.slice(0,2);
+ if(!scenes.length){$('storyPreview'+item.index).textContent=currentStoryLanguage()==='ur'?'اس کہانی میں ویڈیو کے قابل واضح مناظر نہیں ملے۔':'इस कहानी में वीडियो के लिए स्पष्ट दृश्य नहीं मिले।';createNextStoryPreview();return;}
  $('previewStatus').textContent=(currentStoryLanguage()==='ur'?'پریویو ':'Preview ')+(item.index+1)+' / 3 — Preparing video…';
  window.AndroidTTS.createVideo('Preview '+(item.index+1)+' | '+$('kind').value,scenes.join('\n\n'));
 }
