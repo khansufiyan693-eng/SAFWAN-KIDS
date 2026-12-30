@@ -62,6 +62,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.min
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.math.PI
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -412,6 +415,64 @@ class MainActivity : Activity() {
         if (!output.exists() || output.length() < 48) throw IllegalStateException("Narration audio file is empty.")
     }
 
+
+    private fun addOriginalMusicBed(wavFile: File) {
+        val wav = wavFile.readBytes()
+        if (wav.size < 44 || String(wav, 0, 4, Charsets.US_ASCII) != "RIFF") {
+            throw IllegalStateException("Narration WAV could not be prepared for background music.")
+        }
+        val header = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
+        var offset = 12
+        var channels = 0
+        var sampleRate = 0
+        var bitsPerSample = 0
+        var dataOffset = -1
+        var dataLength = 0
+        while (offset + 8 <= wav.size) {
+            val name = String(wav, offset, 4, Charsets.US_ASCII)
+            val size = header.getInt(offset + 4).coerceAtLeast(0)
+            val start = offset + 8
+            if (start + size > wav.size) break
+            if (name == "fmt " && size >= 16) {
+                channels = header.getShort(start + 2).toInt() and 0xffff
+                sampleRate = header.getInt(start + 4)
+                bitsPerSample = header.getShort(start + 14).toInt() and 0xffff
+            } else if (name == "data") {
+                dataOffset = start
+                dataLength = size
+                break
+            }
+            offset = start + size + (size and 1)
+        }
+        if (channels !in 1..2 || sampleRate <= 0 || bitsPerSample != 16 || dataOffset < 0) {
+            throw IllegalStateException("This phone returned an unsupported narration WAV format.")
+        }
+        val melody = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33)
+        val bass = doubleArrayOf(130.81, 146.83, 164.81, 146.83)
+        val frameCount = dataLength / (2 * channels)
+        for (frame in 0 until frameCount) {
+            val time = frame.toDouble() / sampleRate.toDouble()
+            val melodyIndex = ((time / 0.55).toInt() % melody.size)
+            val localBeat = time % 0.55
+            val attack = min(1.0, localBeat / 0.025)
+            val decay = exp(-localBeat * 3.2)
+            val frequency = melody[melodyIndex]
+            val pluck = (sin(2.0 * PI * frequency * time) + 0.22 * sin(4.0 * PI * frequency * time)) * 720.0 * attack * decay
+            val chordRoot = bass[((time / 2.2).toInt() % bass.size)]
+            val pad = (sin(2.0 * PI * chordRoot * time) + 0.55 * sin(2.0 * PI * chordRoot * 1.5 * time)) * 180.0
+            val music = (pluck + pad).toInt()
+            for (channel in 0 until channels) {
+                val index = dataOffset + (frame * channels + channel) * 2
+                val raw = (wav[index].toInt() and 0xff) or ((wav[index + 1].toInt() and 0xff) shl 8)
+                val original = if (raw >= 32768) raw - 65536 else raw
+                val mixed = (original + music).coerceIn(-32768, 32767)
+                wav[index] = mixed.toByte()
+                wav[index + 1] = (mixed shr 8).toByte()
+            }
+        }
+        wavFile.writeBytes(wav)
+    }
+
     private fun encodeNarrationAac(wavFile: File): EncodedNarration {
         val wav = wavFile.readBytes()
         if (wav.size < 44 || String(wav, 0, 4, Charsets.US_ASCII) != "RIFF" || String(wav, 8, 4, Charsets.US_ASCII) != "WAVE") {
@@ -510,6 +571,7 @@ class MainActivity : Activity() {
         val narrationWav = File(cacheDir, "safwan_narration_${System.currentTimeMillis()}.wav")
         val narration = try {
             synthesizeNarrationWav(scenes.joinToString("\n\n"), language, narrationWav)
+            addOriginalMusicBed(narrationWav)
             encodeNarrationAac(narrationWav)
         } finally {
             if (narrationWav.exists()) narrationWav.delete()
