@@ -85,7 +85,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.4.1"
+    private val currentVersionName = "1.4.2"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
@@ -102,6 +102,7 @@ class MainActivity : Activity() {
     private var pendingBackupPassword: String? = null
     private var pendingImportPassword: String? = null
     private var updateDownloadId: Long = -1L
+    private val requestInstallUpdate = 1403
     private var updateReceiverRegistered = false
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -437,13 +438,28 @@ class MainActivity : Activity() {
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val id = settings.getLong("update_download_id", -1L)
             if (id < 0) { updateResult("پہلے نئی اپڈیٹ ڈاؤن لوڈ کریں۔"); return }
-            val uri = manager.getUriForDownloadedFile(id) ?: run { updateResult("اپڈیٹ فائل ابھی تیار نہیں۔"); return }
+            val status = manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (!cursor.moveToFirst()) -1 else cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            }
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                updateResult("اپڈیٹ ڈاؤن لوڈ ابھی مکمل نہیں ہوئی۔ مکمل ہونے کے بعد دوبارہ انسٹال کریں۔", true); return
+            }
+            val uri = manager.getUriForDownloadedFile(id)
+                ?: throw IllegalStateException("ڈاؤن لوڈ شدہ APK فائل دستیاب نہیں۔ دوبارہ اپڈیٹ ڈاؤن لوڈ کریں۔")
             if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
                 startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                updateResult("Android Settings میں Install unknown apps کی اجازت دیں، پھر واپس آکر انسٹال کریں۔", true); return
+                updateResult("Install unknown apps کی اجازت دیں، پھر ایپ میں واپس آکر Install Update دبائیں۔", true)
+                return
             }
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) { updateResult(e.message ?: "اپڈیٹ انسٹال نہیں ہو سکی۔", true) }
+            val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            }
+            startActivityForResult(installIntent, requestInstallUpdate)
+        } catch (e: Exception) {
+            updateResult(e.message ?: "اپڈیٹ انسٹال نہیں ہو سکی۔", true)
+        }
     }
 
     private fun requestGemini(prompt: String) {
@@ -1175,6 +1191,19 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == requestInstallUpdate) {
+            if (resultCode == RESULT_OK) {
+                updateResult("اپڈیٹ انسٹال ہو گئی ہے۔ ایپ کھولی جا رہی ہے۔")
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    startActivity(launch)
+                }
+            } else {
+                updateResult("انسٹالیشن مکمل نہیں ہوئی یا منسوخ ہوگئی۔ APK کی اجازت اور ورژن چیک کرکے دوبارہ کوشش کریں۔", true)
+            }
+            return
+        }
         if (resultCode != RESULT_OK || data?.data == null) {
             if (requestCode == requestExportBackup || requestCode == requestImportBackup) {
                 pendingBackupJson = null; pendingBackupPassword = null; pendingImportPassword = null
