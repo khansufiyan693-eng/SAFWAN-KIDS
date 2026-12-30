@@ -84,7 +84,7 @@ function renderNovelList(){const el=$('novelSelect');if(!el)return;const active=
 function selectNovel(id){window.activeNovelId=id;renderNovelDetails();}
 function activeNovel(){return novels.find(n=>n.id===window.activeNovelId)||null;}
 function renderNovelDetails(){const n=activeNovel();if(!n){$('novelDetails').textContent='ابھی کوئی ناول منتخب نہیں۔';$('novelParts').innerHTML='';return;}$('novelDetails').innerHTML='<b>'+escapeHtml(n.title)+'</b><p>'+escapeHtml(n.genre)+' • '+n.parts.length+' قسطیں محفوظ</p><p>'+escapeHtml(n.premise||'اصل قسط وار کہانی')+'</p>';$('novelParts').innerHTML=n.parts.slice().reverse().map(p=>'<div class="episode"><h4>قسط '+p.number+'</h4><p>'+escapeHtml(p.text)+'</p><button class="btn alt" onclick="playNovelPart('+p.number+')">🔊 سنیں</button></div>').join('');}
-function generateNovelPart(){const n=activeNovel();if(!n){$('novelStatus').textContent='پہلے ناول بنائیں۔';return;}const previous=n.parts[n.parts.length-1],number=n.parts.length+1;const lang=currentAppLanguage()==='ur'?'رواں اور ادبی اردو':currentAppLanguage()==='hi'?'Hindi':'English';const prompt='Create a completely original serialized novel episode in '+lang+'. Series: '+n.title+'. Genre: '+n.genre+'. Premise: '+n.premise+'. Episode: '+number+'. '+(previous?'Continue from this previous ending without repeating: '+previous.text.slice(-1800):'Opening episode: begin in the middle of an intriguing incident, establish mystery and stakes. ')+' Write 900-1200 words with immersive scenes, vivid description, natural dialogue, emotional depth, gradual clues and twists. End with a strong cliffhanger and a new unanswered question that makes listeners eager for the next part. Preserve continuity. Do not copy or imitate any existing copyrighted novel, author or character. Output only the episode heading and full story.';window.pendingNovelGeneration={id:n.id,number};$('novelStatus').textContent='ناول کی قسط لکھی جا رہی ہے…';window.AndroidTTS.generateStory(prompt);}
+function generateNovelPart(){const n=activeNovel();if(!n){$('novelStatus').textContent='پہلے ناول بنائیں۔';return;}const previous=n.parts[n.parts.length-1],number=n.parts.length+1;const lang='خالص، رواں اور ادبی اردو';const prompt='Create a completely original serialized novel episode in '+lang+'. Series: '+n.title+'. Genre: '+n.genre+'. Premise: '+n.premise+'. Episode: '+number+'. '+(previous?'Continue from this previous ending without repeating: '+previous.text.slice(-1800):'Opening episode: begin in the middle of an intriguing incident, establish mystery and stakes. ')+' Write 900-1200 words with immersive scenes, vivid description, natural dialogue, emotional depth, gradual clues and twists. End with a strong cliffhanger and a new unanswered question that makes listeners eager for the next part. Preserve continuity. Do not copy or imitate any existing copyrighted novel, author or character. Output only the episode heading and full story.';window.pendingNovelGeneration={id:n.id,number};$('novelStatus').textContent='ناول کی قسط لکھی جا رہی ہے…';window.AndroidTTS.generateStory(prompt);}
 function saveNovelPart(){const p=window.pendingNovelPreview;if(!p)return;const n=novels.find(x=>x.id===p.id);if(!n||n.parts.some(x=>x.number===p.number))return;n.parts.push({number:p.number,text:p.text,date:new Date().toISOString()});localStorage.setItem('sk_novels',JSON.stringify(novels));window.pendingNovelPreview=null;$('novelPreview').innerHTML='';renderNovelList();renderNovelDetails();$('novelStatus').textContent='قسط محفوظ ہوگئی ✓';}
 function speakNovelPart(){if(window.pendingNovelPreview){window.AndroidTTS.speak(window.pendingNovelPreview.text,'ur');return;}const n=activeNovel();if(n&&n.parts.length)playNovelPart(n.parts[n.parts.length-1].number);}
 function playNovelPart(num){const n=activeNovel(),p=n&&n.parts.find(x=>x.number===num);if(p)window.AndroidTTS.speak(p.text,'ur');}
@@ -103,7 +103,7 @@ hi:{
 },
 ur:{}
 };
-function currentAppLanguage(){return localStorage.getItem('sk_language')||'en';}
+function currentAppLanguage(){return localStorage.getItem('sk_language')||'ur';}
 function setLanguage(lang){
  localStorage.setItem('sk_language',lang);
  document.documentElement.lang=lang;document.documentElement.dir=lang==='ur'?'rtl':'ltr';
@@ -180,7 +180,7 @@ window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textConten
 window.onVideoReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');};
 window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
 
-function restoreLanguage(){const l=localStorage.getItem('sk_language')||'en';document.getElementById('language').value=l;setLanguage(l);}
+function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';document.getElementById('language').value=l;setLanguage(l);}
 
 restoreLanguage();renderNovelList();renderUploadScriptOptions();
 </script></body></html>
