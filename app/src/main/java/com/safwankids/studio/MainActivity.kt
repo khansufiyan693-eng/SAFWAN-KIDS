@@ -33,6 +33,8 @@ import android.content.ContentValues
 import android.media.MediaScannerConnection
 import java.io.File
 import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.min
@@ -43,6 +45,7 @@ class MainActivity : Activity() {
     private var ttsReady = false
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
+    private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
 
@@ -52,7 +55,46 @@ class MainActivity : Activity() {
         }
     }
 
-    private val voiceBridge = object {
+    private fun requestGemini(prompt: String) {
+        val key = settings.getString("gemini_api_key", null)
+        if (key.isNullOrBlank()) {
+            jsCallback("onGeminiError", JSONObject.quote("پہلے چینل/سیٹنگز میں Gemini API key محفوظ کریں۔"))
+            return
+        }
+        thread(name = "SafwanGemini") {
+            var connection: HttpURLConnection? = null
+            try {
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + Uri.encode(key))
+                connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 60000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                val body = JSONObject().put("contents", org.json.JSONArray().put(
+                    JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
+                )).put("generationConfig", JSONObject().put("temperature", 0.85).put("maxOutputTokens", 4096))
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                if (code !in 200..299) {
+                    val message = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                    throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Gemini request failed (HTTP $code).")
+                }
+                val response = JSONObject(raw)
+                val text = response.optJSONArray("candidates")?.optJSONObject(0)
+                    ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                    ?: throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
+                jsCallback("onGeminiStory", JSONObject.quote(text))
+            } catch (e: Exception) {
+                jsCallback("onGeminiError", JSONObject.quote(e.message ?: "AI story generation failed."))
+            } finally { connection?.disconnect() }
+        }
+    }
+
+    private val voiceBridge = object {\n        @JavascriptInterface\n        fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }\n        @JavascriptInterface\n        fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()\n        @JavascriptInterface\n        fun generateStory(prompt: String) { requestGemini(prompt) }
         @JavascriptInterface
         fun speak(text: String, language: String) {
             runOnUiThread {
