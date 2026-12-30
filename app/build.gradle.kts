@@ -15,8 +15,8 @@ android {
         applicationId = "com.safwankids.studio"
         minSdk = 23
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.4.4"
+        versionCode = 19
+        versionName = "1.4.5"
     }
     signingConfigs {
         if (!releaseStoreFile.isNullOrBlank() &&
