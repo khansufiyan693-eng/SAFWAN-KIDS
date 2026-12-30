@@ -65,7 +65,8 @@ jobs:
           test -n "$KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD secret" && exit 1)
           test -n "$KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS secret" && exit 1)
           test -n "$KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD secret" && exit 1)
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/safwan-release.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode --ignore-garbage > "$RUNNER_TEMP/safwan-release.keystore"
+          test "$(wc -c < "$RUNNER_TEMP/safwan-release.keystore")" -gt 1000 || (echo "Decoded keystore is incomplete; recheck ANDROID_KEYSTORE_BASE64" && exit 1)
           keytool -list -keystore "$RUNNER_TEMP/safwan-release.keystore" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
       - name: Build signed release APK
         env:
