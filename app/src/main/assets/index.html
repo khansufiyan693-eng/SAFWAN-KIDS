@@ -46,7 +46,7 @@ function makeStory(){
  };
  const labels={en:{scene:'Scene',lesson:'Lesson',end:'Ending',save:'Save',copy:'Copy',voice:'🔊 Play Voice'},hi:{scene:'सीन',lesson:'सीख',end:'अंत',save:'सेव करें',copy:'कॉपी करें',voice:'🔊 आवाज़ सुनें'},ur:{scene:'منظر',lesson:'سبق',end:'اختتام',save:'محفوظ کریں',copy:'کاپی کریں',voice:'🔊 آواز سنیں'}}[lang];
  const parts=stories[lang]||stories.en;
- const text=parts.map((line,i)=>(i<parts.length-1?labels.scene+' '+(i+1)+': ':'')+line).join('\\n\\n');
+ const text=parts.map((line,i)=>(i<parts.length-1?labels.scene+' '+(i+1)+': ':'')+line).join('\n\n');
  const obj={title,kind,cat,text,date:new Date().toLocaleString(),language:lang};
  $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+labels.save+'</button><button class="btn alt" onclick="copyText()">'+labels.copy+'</button><button class="btn alt" onclick="speakStory()">'+labels.voice+'</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button><span id="videoStatus" class="muted"></span></div></div>';
  window.currentStory=obj;
