@@ -502,6 +502,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun cleanNarrationText(value: String): String {
+        return value
+            .replace(Regex("(?m)^\\s*(?:منظر|दृश्य|Scene)\\s*\\d+\\s*$"), "")
+            .replace(Regex("(?m)^\\s*===OPTION\\s+\\d+===\\s*$"), "")
+            .replace(Regex("[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]"), " ")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
+    }
+
+    private fun configureNarrationVoice(engine: TextToSpeech, language: String): Int {
+        val locale = when (language) {
+            "hi" -> Locale("hi", "IN")
+            "ur" -> Locale("ur", "PK")
+            else -> Locale("en", "IN")
+        }
+        val languageResult = engine.setLanguage(locale)
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) return languageResult
+        try {
+            val candidates = engine.voices.orEmpty().filter { it.locale.language.equals(locale.language, true) }
+            val preferred = candidates.sortedWith(
+                compareByDescending<android.speech.tts.Voice> { it.locale.country.equals(locale.country, true) }
+                    .thenByDescending { !it.isNetworkConnectionRequired }
+                    .thenByDescending { it.quality }
+                    .thenBy { it.latency }
+            ).firstOrNull()
+            if (preferred != null) engine.setVoice(preferred)
+        } catch (_: Exception) { }
+        engine.setSpeechRate(if (language == "ur" || language == "hi") 0.88f else 0.94f)
+        engine.setPitch(1.02f)
+        return languageResult
+    }
+
     private val voiceBridge = object {
         @JavascriptInterface
         fun checkForUpdates() { checkForAppUpdate() }
@@ -529,18 +561,25 @@ class MainActivity : Activity() {
                     "ur" -> Locale("ur", "PK")
                     else -> Locale("en", "IN")
                 }
-                val result = tts?.setLanguage(locale)
+                val result = configureNarrationVoice(tts ?: return@runOnUiThread, language)
                 if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                     jsCallback("onTtsError", JSONObject.quote(if (language == "hi") "Hindi voice is not installed on this phone. Install a Hindi text-to-speech voice in Android settings and try again." else "Urdu voice is not installed on this phone. Install an Urdu text-to-speech voice in Android settings and try again."))
                     return@runOnUiThread
                 }
-                var remaining = text
+                val spokenText = cleanNarrationText(text)
+                var remaining = spokenText
                 var part = 0
                 while (remaining.isNotEmpty()) {
-                    var end = minOf(3500, remaining.length)
+                    var end = minOf(1800, remaining.length)
                     if (end < remaining.length) {
-                        val boundary = remaining.lastIndexOf(' ', end)
-                        if (boundary > 0) end = boundary
+                        val sentenceBoundary = listOf('۔', '؟', '!', '?', '۔', '.', '،', ',')
+                            .map { remaining.lastIndexOf(it, end) }.maxOrNull() ?: -1
+                        val spaceBoundary = remaining.lastIndexOf(' ', end)
+                        end = when {
+                            sentenceBoundary > 700 -> sentenceBoundary + 1
+                            spaceBoundary > 0 -> spaceBoundary
+                            else -> end
+                        }
                     }
                     val chunk = remaining.substring(0, end).trim()
                     if (chunk.isNotEmpty()) {
@@ -725,7 +764,7 @@ class MainActivity : Activity() {
             "hi" -> Locale("hi", "IN")
             else -> Locale("en", "IN")
         }
-        val languageResult = engine.setLanguage(locale)
+        val languageResult = configureNarrationVoice(engine, language)
         if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
             throw IllegalStateException(if (language == "hi") "Hindi voice is not installed. Install a Hindi voice in Android text-to-speech settings."
                 else if (language == "ur") "Urdu voice is not installed. Install an Urdu voice in Android text-to-speech settings."
@@ -938,7 +977,7 @@ class MainActivity : Activity() {
     private fun renderMp4(file: File, title: String, scenes: List<String>, language: String) {
         val narrationWav = File(cacheDir, "safwan_narration_${System.currentTimeMillis()}.wav")
         val narration = try {
-            synthesizeNarrationWav(scenes.joinToString("\n\n"), language, narrationWav)
+            synthesizeNarrationWav(cleanNarrationText(scenes.joinToString("\n\n")), language, narrationWav)
             addOriginalMusicBed(narrationWav)
             encodeNarrationAac(narrationWav)
         } finally {
@@ -1075,25 +1114,28 @@ class MainActivity : Activity() {
 
     private fun drawStoryFrame(c: Canvas, renderer: Safwan3DRenderer, text: String, scene: Int, frame: Int, total: Int, language: String) {
         // Render the animated 3D world first; captions are composited on top for correct Urdu/Hindi script shaping.
-        c.drawBitmap(renderer.renderFrame(scene, frame, text), 0, 720, 0, 0, 720, 1280, false, null)
+        val w = c.width.toFloat()
+        val h = c.height.toFloat()
+        val scale = minOf(w / 720f, h / 1280f)
+        c.drawBitmap(renderer.renderFrame(scene, frame, text), 0, c.width, 0, 0, c.width, c.height, false, null)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-        p.textSize = 35f
-        p.setShadowLayer(5f, 1f, 2f, Color.DKGRAY)
-        c.drawText("SAFWAN KIDS", 360f, 95f, p)
+        p.textSize = 35f * scale
+        p.setShadowLayer(5f * scale, 1f, 2f, Color.DKGRAY)
+        c.drawText("SAFWAN KIDS", w / 2f, h * 0.075f, p)
         p.color = Color.rgb(255,231,164)
-        p.textSize = 24f
-        c.drawText(if (language == "ur") "منظر ${scene + 1} / ${total}" else if (language == "hi") "दृश्य ${scene + 1} / ${total}" else "Scene ${scene + 1} / ${total}", 360f, 140f, p)
+        p.textSize = 24f * scale
+        c.drawText(if (language == "ur") "منظر ${scene + 1} / ${total}" else if (language == "hi") "दृश्य ${scene + 1} / ${total}" else "Scene ${scene + 1} / ${total}", w / 2f, h * 0.115f, p)
         p.color = Color.WHITE
-        p.textSize = 30f
+        p.textSize = (if (h > w) 30f else 24f) * scale
         p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        drawWrapped(c, text, 360f, 965f, 600f, 42f, p, 5)
+        drawWrapped(c, text, w / 2f, h * (if (h > w) 0.76f else 0.77f), w * 0.84f, 42f * scale, p, if (h > w) 5 else 3)
         p.color = Color.argb(230,255,255,255)
-        p.textSize = 19f
+        p.textSize = 19f * scale
         p.typeface = Typeface.DEFAULT
-        c.drawText(if (language == "ur") "ہانیہ • عمار خان • سفوان • زیدان" else if (language == "hi") "हानिया • अम्मार खान • सफवान • ज़ैदान" else "Hania • Ammar Khan • Safwan • Zaidan", 360f, 1220f, p)
+        c.drawText(if (language == "ur") "ہانیہ • عمار خان • سفوان • زیدان" else if (language == "hi") "हानिया • अम्मार खान • सफवान • ज़ैदान" else "Hania • Ammar Khan • Safwan • Zaidan", w / 2f, h * 0.96f, p)
     }
 
     private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int) {
@@ -1149,11 +1191,11 @@ class MainActivity : Activity() {
             values.clear()
             values.put(MediaStore.Video.Media.IS_PENDING, 0)
             contentResolver.update(uri, values, null, null)
-            source.delete()
-            return uri.toString()
+            // Keep the app-private source copy for reliable in-WebView playback; the Gallery copy is separate.
+            return Uri.fromFile(source).toString()
         }
         MediaScannerConnection.scanFile(this, arrayOf(source.absolutePath), arrayOf("video/mp4"), null)
-        return source.absolutePath
+        return Uri.fromFile(source).toString()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
