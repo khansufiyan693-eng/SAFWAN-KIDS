@@ -61,7 +61,20 @@ function makeStory(){
  $('aiStatus').textContent='Template story ready ✓';
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveCurrent(){if(!window.currentStory)return;const item={...window.currentStory,id:window.currentStory.id||('script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8))};window.currentStory=item;if(!saved.some(s=>s.id===item.id))saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();renderPublishingScripts();alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ Saved'})[currentAppLanguage()])}
+function saveCurrent(){
+ const status=$('aiStatus');
+ try{
+  if(!window.currentStory||!window.currentStory.text||!window.currentStory.text.trim()){if(status)status.textContent='Create a story before saving.';return;}
+  const item={...window.currentStory,id:window.currentStory.id||('script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)),savedAt:new Date().toISOString()};
+  const existing=saved.findIndex(s=>s.id===item.id);
+  if(existing>=0)saved[existing]=item;else saved.unshift(item);
+  localStorage.setItem('sk_saved',JSON.stringify(saved));
+  const verified=JSON.parse(localStorage.getItem('sk_saved')||'[]');
+  if(!verified.some(s=>s.id===item.id))throw new Error('Save verification failed.');
+  window.currentStory=item;saved=verified;renderSaved();renderPublishingScripts();
+  if(status)status.textContent='Script saved successfully ✓';
+ }catch(e){if(status)status.textContent='Could not save script: '+(e&&e.message?e.message:'Storage error. Free up app storage and retry.');}
+}
 function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
 function renderSaved(){
  const empty={en:'No scripts saved yet.',hi:'अभी कोई स्क्रिप्ट सेव नहीं है।',ur:'ابھی کوئی اسکرپٹ محفوظ نہیں۔'}[currentAppLanguage()];
@@ -167,7 +180,7 @@ function generateAIStory(){
  $('aiStatus').textContent='Generating story…';
  const language=lang==='ur'?'صرف اردو رسم الخط':'केवल हिन्दी देवनागरी लिपि';
  window.languageRetryDone=false;
- const prompt='Create an original child-safe '+kind+' story for SAFWAN KIDS. OUTPUT LANGUAGE IS STRICTLY '+language+'. Every title, scene heading, narration, dialogue and closing line must be entirely in that language and script. Do not write English sentences or Roman Urdu/Hindi. Transliterate character names into the requested script. Topic: '+topic+'. Category: '+category+'. Include Hania, Ammar Khan, Safwan and Zaidan. Make it engaging, visual, age-appropriate and original, with a strong opening hook, scene-by-scene action, character dialogue, a positive lesson and a memorable ending. For Long Video make 8-10 scenes; for Shorts make 3-4 scenes. Return only the complete ready-to-narrate story. No English text except unavoidable brand names.';
+ const prompt='Create an original child-safe Islamic/family-friendly 3D-cartoon-ready '+kind+' for SAFWAN KIDS. OUTPUT LANGUAGE STRICTLY '+language+'. All headings, actions, dialogue and lyrics must use only that script; no Roman Urdu/Hindi. Include Hania, Ammar Khan, Safwan and Zaidan. Write it as a VISUAL PLAY, not an essay and not a narrator reading paragraphs. Every scene must contain: (1) a clear place and time, (2) visible character actions and facial emotions, (3) camera/view change, (4) short spoken dialogue with the speaker name before each line, (5) a sound effect or musical cue, and (6) a simple transition to the next scene. Characters must speak to one another and physically do things: board the school bus, wave, help, search, build, sing, laugh, react and solve the problem as appropriate to the topic. Use childlike natural short sentences, a catchy repeated chorus if this is a poem/nasheed, and a warm positive ending. Islamic content must be respectful and factually cautious; do not invent Quran or Hadith quotations. Topic: '+topic+'. Category: '+category+'. For Long Video write 8-10 fully staged scenes; for Shorts write 3-4. Keep dialogue lively and make the first 5 seconds visually exciting. Return the complete production-ready script only.';
  window.AndroidTTS.generateStory(prompt);
 }
 window.onGeminiStory=function(text){
