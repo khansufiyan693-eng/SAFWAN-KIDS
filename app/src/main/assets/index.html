@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ur"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#10142b"><title>SAFWAN KIDS</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#10142b"><title>SAFWAN KIDS</title>
 <style>
 :root{--bg:#10142b;--panel:#1b2141;--muted:#aab2d2;--pink:#ff77b7;--cyan:#65e5e1;--yellow:#ffd77e;--line:#ffffff18}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#33386b 0,transparent 38%),var(--bg);color:#fff;font-family:system-ui,'Noto Naskh Arabic',sans-serif}header{padding:22px 18px 12px;position:sticky;top:0;background:#10142bee;backdrop-filter:blur(12px);z-index:3}h1{margin:0;font-size:26px}header small{color:var(--muted)}.headrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.langpick{width:auto;max-width:118px;margin:0;background:#242b50;border:1px solid #59628b;color:#fff;border-radius:12px;padding:9px 7px;font-size:13px}main{padding:10px 16px 90px}.hero{background:linear-gradient(130deg,#7b4de2,#e75caa);border-radius:24px;padding:20px;margin:8px 0 18px}.hero h2{margin:0 0 6px;font-size:22px}.hero p{margin:0 0 14px;color:#fff}.btn{border:0;border-radius:14px;padding:12px 15px;background:var(--cyan);color:#111936;font-weight:800;font-size:14px}.btn.alt{background:#30395f;color:white}.section-title{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px}.section-title h3{margin:0;font-size:18px}.muted{color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.tile{background:var(--panel);border:1px solid #ffffff12;border-radius:19px;padding:15px;min-height:112px;text-align:start}.emoji{font-size:27px}.tile b{display:block;margin-top:7px}.tile span{font-size:12px;color:var(--muted)}.panel{background:linear-gradient(145deg,#202b52,#151d3b);border:1px solid var(--line);border-radius:20px;padding:17px;margin:12px 0;box-shadow:0 8px 22px #050a1d30}.field{width:100%;background:#10162f;border:1px solid #424b76;color:white;border-radius:12px;padding:12px;margin:6px 0 12px;font:inherit}textarea.field{min-height:110px;resize:vertical}.tabs{position:fixed;bottom:0;left:0;right:0;background:#151a35f5;display:flex;justify-content:space-around;padding:10px 4px calc(10px + env(safe-area-inset-bottom));z-index:5;border-top:1px solid #ffffff16}.tabs button{background:none;border:0;color:#c6cbe1;font-size:11px;display:grid;gap:4px;justify-items:center}.tabs button.active{color:var(--pink)}.page{display:none}.page.active{display:block}.chip{display:inline-block;background:#343d67;color:#dbe2ff;padding:6px 10px;border-radius:30px;font-size:12px;margin:3px}.story{background:linear-gradient(145deg,#222e57,#192343);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}.story h4{margin:0 0 6px}.story p{color:#dce1f7;white-space:pre-wrap;font-size:13px}.notice{font-size:12px;color:#f7d68a;line-height:1.5}.row{display:flex;gap:8px;flex-wrap:wrap}.hidden{display:none!important}
 </style></head><body>
-<header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div><select id="language" aria-label="App language" class="langpick" onchange="setLanguage(this.value)"><option value="ur">اردو</option><option value="hi">हिन्दी</option></select></div></header>
+<header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div><span class="langpick" aria-label="App language">English</span></div></header>
 <main>
 <section id="home" class="page active">
 <div class="hero"><h2>آج کی نئی کہانی بنائیں! ✨</h2><p>ہانیہ، عمار خان، سفوان اور زیدان کے ساتھ نئی مہم۔</p><button class="btn" onclick="show('scripts')">کہانی بنائیں</button></div>
@@ -19,7 +19,7 @@
 <div class="section-title"><h3>مرکزی کردار</h3></div><div class="row"><span class="chip">🌸 ہانیہ</span><span class="chip">🧒 عمار خان</span><span class="chip">👶 سفوان</span><span class="chip">🧒 زیدان</span></div>
 </section>
 <section id="scripts" class="page"><div class="section-title"><h3>🎬 اسکرپٹ اسٹوڈیو</h3></div>
-<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>زمرہ</label><select id="category" class="field"><option>Adventure</option><option>اسلامی</option><option>Learning</option><option>Bedtime</option></select><label>کردار</label><div class="row"><span class="chip">ہانیہ</span><span class="chip">عمار خان</span><span class="chip">سفوان</span><span class="chip">زیدان</span></div><div class="row"><button class="btn" onclick="makeStory()">ٹیمپلیٹ اسکرپٹ</button><button class="btn alt" onclick="generateAIStory()">✨ AI کہانی بنائیں</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
+<div class="panel"><label>Video Type</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>Story Language</label><select id="storyLanguage" class="field" onchange="setStoryLanguage(this.value)"><option value="ur">Urdu</option><option value="hi">Hindi</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>زمرہ</label><select id="category" class="field"><option>Adventure</option><option>اسلامی</option><option>Learning</option><option>Bedtime</option></select><label>کردار</label><div class="row"><span class="chip">ہانیہ</span><span class="chip">عمار خان</span><span class="chip">سفوان</span><span class="chip">زیدان</span></div><div class="row"><button class="btn" onclick="makeStory()">ٹیمپلیٹ اسکرپٹ</button><button class="btn alt" onclick="generateAIStory()">✨ AI کہانی بنائیں</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
 <section id="novel" class="page">
 <div class="hero"><h2>📖 ناول اسٹوڈیو</h2><p>ہر قسط میں نیا راز، جذباتی موڑ اور آخر میں ایسا سوال کہ دل کرے: اب آگے کیا ہوگا؟</p></div>
 <div class="panel"><label>ناول کا نام</label><input id="novelTitle" class="field" placeholder="مثلاً آخری دروازہ"><label>کہانی کا انداز</label><select id="novelGenre" class="field"><option>Suspense Mystery</option><option>Family Drama</option><option>Adventure Thriller</option><option>Social Mystery</option><option>Fantasy</option></select><label>کہانی کا بنیادی خیال</label><textarea id="novelPremise" class="field" placeholder="ایک پرانا خط، ایک گمشدہ شخص، یا کوئی پوشیدہ راز…"></textarea><button class="btn" onclick="startNovel()">ناول بنائیں</button></div>
@@ -36,7 +36,7 @@ function show(id,fromSystemBack=false){const current=document.querySelector('.pa
 window.SAFWAN_SYSTEM_BACK=function(){if(pageHistory.length>1){pageHistory.pop();const previous=pageHistory[pageHistory.length-1]||'home';show(previous,true);return true;}return false;};
 function preset(cat){show('scripts');$('category').value=cat}
 function makeStory(){
- const lang=currentAppLanguage(),topic=$('topic').value.trim()||({en:'Friendship and helping others',hi:'दोस्ती और मदद',ur:'دوستی اور مدد'}[lang]);
+ const lang=currentStoryLanguage(),topic=$('topic').value.trim()||({en:'Friendship and helping others',hi:'दोस्ती और मदद',ur:'دوستی اور مدد'}[lang]);
  const kind=$('kind').value,cat=$('category').value,title=topic+' | SAFWAN KIDS';
  const long=kind==='Long Video';
  const stories={
@@ -81,15 +81,15 @@ function recordUpload(){
  localStorage.setItem('sk_uploads',JSON.stringify(uploads));$('ytId').value='';$('ytTitle').value='';$('uploadScript').value='';$('uploadStatus').textContent='محفوظ ہوگیا ✓ اسکرپٹ لائبریری سے اپلوڈ ہسٹری میں منتقل ہوگیا۔';renderUploads();renderSaved();renderUploadScriptOptions();
 }
 function renderUploads(){const el=$('uploads');if(!el)return;if($('uploadCount'))$('uploadCount').textContent=uploads.length+' ویڈیوز';el.innerHTML=uploads.length?uploads.map(x=>'<div class="story"><b>✓ '+escapeHtml(x.title)+'</b><span class="badgeDone">اپلوڈ مکمل</span><p>Video ID: '+escapeHtml(x.id)+'<br>'+escapeHtml(new Date(x.date).toLocaleString())+'</p><a href="'+escapeHtml(x.url||('https://www.youtube.com/watch?v='+encodeURIComponent(x.id)))+'" target="_blank" rel="noopener">YouTube پر دیکھیں ↗</a></div>').join(''):'<div class="empty">ابھی کوئی ویڈیو اپلوڈ نہیں ہوئی۔</div>';}
-function startNovel(){const title=$('novelTitle').value.trim();if(!title){$('novelStatus').textContent='ناول کا نام لکھیں۔';return;}const n={id:'nov_'+Date.now(),title,genre:$('novelGenre').value,premise:$('novelPremise').value.trim(),parts:[],createdAt:new Date().toISOString()};novels.unshift(n);localStorage.setItem('sk_novels',JSON.stringify(novels));window.activeNovelId=n.id;$('novelTitle').value='';$('novelPremise').value='';renderNovelList();renderNovelDetails();$('novelStatus').textContent='ناول محفوظ ہوگیا۔ پہلی قسط تیار کریں۔';}
+function startNovel(){const title=$('novelTitle').value.trim();if(!title){$('novelStatus').textContent='ناول کا نام لکھیں۔';return;}const n={id:'nov_'+Date.now(),title,genre:$('novelGenre').value,premise:$('novelPremise').value.trim(),language:currentStoryLanguage(),parts:[],createdAt:new Date().toISOString()};novels.unshift(n);localStorage.setItem('sk_novels',JSON.stringify(novels));window.activeNovelId=n.id;$('novelTitle').value='';$('novelPremise').value='';renderNovelList();renderNovelDetails();$('novelStatus').textContent='ناول محفوظ ہوگیا۔ پہلی قسط تیار کریں۔';}
 function renderNovelList(){const el=$('novelSelect');if(!el)return;const active=window.activeNovelId||el.value;el.innerHTML='<option value="">ناول منتخب کریں</option>'+novels.map(n=>'<option value="'+n.id+'">'+escapeHtml(n.title)+' ('+n.parts.length+' قسطیں)</option>').join('');if(novels.some(n=>n.id===active))el.value=active;else if(novels.length){el.value=novels[0].id;window.activeNovelId=novels[0].id;}}
 function selectNovel(id){window.activeNovelId=id;renderNovelDetails();}
 function activeNovel(){return novels.find(n=>n.id===window.activeNovelId)||null;}
 function renderNovelDetails(){const n=activeNovel();if(!n){$('novelDetails').textContent='ابھی کوئی ناول منتخب نہیں۔';$('novelParts').innerHTML='';return;}$('novelDetails').innerHTML='<b>'+escapeHtml(n.title)+'</b><p>'+escapeHtml(n.genre)+' • '+n.parts.length+' قسطیں محفوظ</p><p>'+escapeHtml(n.premise||'اصل قسط وار کہانی')+'</p>';$('novelParts').innerHTML=n.parts.slice().reverse().map(p=>'<div class="episode"><h4>قسط '+p.number+'</h4><p>'+escapeHtml(p.text)+'</p><button class="btn alt" onclick="playNovelPart('+p.number+')">🔊 سنیں</button></div>').join('');}
-function generateNovelPart(){const n=activeNovel();if(!n){$('novelStatus').textContent='پہلے ناول بنائیں۔';return;}const previous=n.parts[n.parts.length-1],number=n.parts.length+1;const lang='خالص، رواں اور ادبی اردو';const prompt='Create a completely original serialized novel episode in '+lang+'. Series: '+n.title+'. Genre: '+n.genre+'. Premise: '+n.premise+'. Episode: '+number+'. '+(previous?'Continue from this previous ending without repeating: '+previous.text.slice(-1800):'Opening episode: begin in the middle of an intriguing incident, establish mystery and stakes. ')+' Write 900-1200 words with immersive scenes, vivid description, natural dialogue, emotional depth, gradual clues and twists. End with a strong cliffhanger and a new unanswered question that makes listeners eager for the next part. Preserve continuity. Do not copy or imitate any existing copyrighted novel, author or character. Output only the episode heading and full story.';window.pendingNovelGeneration={id:n.id,number};$('novelStatus').textContent='ناول کی قسط لکھی جا رہی ہے…';window.AndroidTTS.generateStory(prompt);}
+function generateNovelPart(){const n=activeNovel();if(!n){$('novelStatus').textContent='پہلے ناول بنائیں۔';return;}const previous=n.parts[n.parts.length-1],number=n.parts.length+1;const lang=n.language==='hi'?'fluent natural Hindi in Devanagari script':'fluent literary Urdu in Urdu script';const prompt='Create a completely original serialized novel episode in '+lang+'. Every heading, narration and dialogue must use only that script. No English or Roman Urdu/Hindi. Series: '+n.title+'. Genre: '+n.genre+'. Premise: '+n.premise+'. Episode: '+number+'. '+(previous?'Continue from this previous ending without repeating: '+previous.text.slice(-1800):'Opening episode: begin in the middle of an intriguing incident, establish mystery and stakes. ')+' Write 900-1200 words with immersive scenes, vivid description, natural dialogue, emotional depth, gradual clues and twists. End with a strong cliffhanger and a new unanswered question that makes listeners eager for the next part. Preserve continuity. Do not copy or imitate any existing copyrighted novel, author or character. Output only the episode heading and full story.';window.pendingNovelGeneration={id:n.id,number};$('novelStatus').textContent='ناول کی قسط لکھی جا رہی ہے…';window.AndroidTTS.generateStory(prompt);}
 function saveNovelPart(){const p=window.pendingNovelPreview;if(!p)return;const n=novels.find(x=>x.id===p.id);if(!n||n.parts.some(x=>x.number===p.number))return;n.parts.push({number:p.number,text:p.text,date:new Date().toISOString()});localStorage.setItem('sk_novels',JSON.stringify(novels));window.pendingNovelPreview=null;$('novelPreview').innerHTML='';renderNovelList();renderNovelDetails();$('novelStatus').textContent='قسط محفوظ ہوگئی ✓';}
-function speakNovelPart(){if(window.pendingNovelPreview){window.AndroidTTS.speak(window.pendingNovelPreview.text,'ur');return;}const n=activeNovel();if(n&&n.parts.length)playNovelPart(n.parts[n.parts.length-1].number);}
-function playNovelPart(num){const n=activeNovel(),p=n&&n.parts.find(x=>x.number===num);if(p)window.AndroidTTS.speak(p.text,'ur');}
+function speakNovelPart(){if(window.pendingNovelPreview){const n=activeNovel();window.AndroidTTS.speak(window.pendingNovelPreview.text,n?.language||currentStoryLanguage());return;}const n=activeNovel();if(n&&n.parts.length)playNovelPart(n.parts[n.parts.length-1].number);}
+function playNovelPart(num){const n=activeNovel(),p=n&&n.parts.find(x=>x.number===num);if(p)window.AndroidTTS.speak(p.text,n.language||currentStoryLanguage());}
 
 // Language selection: simple Indian English is the default.
 const languageText={
@@ -105,22 +105,24 @@ hi:{
 },
 ur:{}
 };
-function currentAppLanguage(){const l=localStorage.getItem('sk_language');return l==='hi'?'hi':'ur';}
-function setLanguage(lang){
- lang=lang==='hi'?'hi':'ur';
- localStorage.setItem('sk_language',lang);
- document.documentElement.lang=lang;document.documentElement.dir=lang==='ur'?'rtl':'ltr';
- document.body.style.direction=lang==='ur'?'rtl':'ltr';
- const dict=languageText[lang]||languageText.en;
+function currentAppLanguage(){return 'en';}
+function currentStoryLanguage(){const l=localStorage.getItem('sk_story_language');return l==='hi'?'hi':'ur';}
+function setStoryLanguage(lang){lang=lang==='hi'?'hi':'ur';localStorage.setItem('sk_story_language',lang);const e=$('storyLanguage');if(e)e.value=lang;}
+function setLanguage(){
+ const lang='en';
+ localStorage.setItem('sk_language','en');
+ document.documentElement.lang='en';document.documentElement.dir='ltr';
+ document.body.style.direction='ltr';
+ const dict=languageText.en;
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  let node;while(node=walker.nextNode()){if(node.parentElement.closest('script,style,select'))continue;if(node.__skOriginal===undefined)node.__skOriginal=node.nodeValue;const base=node.__skOriginal,trim=base.trim();node.nodeValue=dict[trim]?base.replace(trim,dict[trim]):base;}
- const placeholders={"مثلاً ایمانداری کی طاقت":lang==='hi'?'जैसे: ईमानदारी की ताकत':lang==='ur'?'مثلاً ایمانداری کی طاقت':'Example: honesty matters',"عنوان":lang==='hi'?'टाइटल':lang==='ur'?'عنوان':'Title',"ویڈیو ID":'Video ID'};
+ const placeholders={"مثلاً ایمانداری کی طاقت":'Example: The power of honesty',"عنوان":'Title',"ویڈیو ID":'Video ID'};
  document.querySelectorAll('[placeholder]').forEach(el=>{const p=el.getAttribute('placeholder');if(placeholders[p])el.setAttribute('placeholder',placeholders[p]);});
- document.querySelectorAll('#kind option').forEach(o=>{if(o.value==='Long Video')o.textContent=lang==='hi'?'लॉन्ग वीडियो':'Long Video';if(o.value==='Shorts')o.textContent=lang==='hi'?'शॉर्ट्स':'Shorts';});
- document.querySelectorAll('#category option').forEach(o=>{const v=o.value;o.textContent=lang==='hi'?({Adventure:'रोमांच',اسلامی:'इस्लामी',Learning:'सीखना',Bedtime:'सोने से पहले'}[v]||v):lang==='ur'?({Adventure:'ایڈونچر',اسلامی:'اسلامی',Learning:'سیکھنا',Bedtime:'سونے سے پہلے'}[v]||v):({Adventure:'Adventure',اسلامی:'Islamic',Learning:'Learning',Bedtime:'Bedtime'}[v]||v);});
+ document.querySelectorAll('#kind option').forEach(o=>{if(o.value==='Long Video')o.textContent='Long Video';if(o.value==='Shorts')o.textContent='Shorts';});
+ document.querySelectorAll('#category option').forEach(o=>{const v=o.value;o.textContent=({Adventure:'Adventure',اسلامی:'Islamic',Learning:'Learning',Bedtime:'Bedtime'}[v]||v);});
 }
 function exportAppBackup(){
- const data={app:'SAFWAN KIDS',version:1,createdAt:new Date().toISOString(),language:currentAppLanguage(),scripts:saved,uploads:uploads,novels:novels,publishingQueue:publishingQueue};
+ const data={app:'SAFWAN KIDS',version:1,createdAt:new Date().toISOString(),language:currentStoryLanguage(),scripts:saved,uploads:uploads,novels:novels,publishingQueue:publishingQueue};
  if(window.AndroidTTS&&window.AndroidTTS.exportBackup){$('backupStatus').textContent='فائل محفوظ کرنے کے لیے جگہ منتخب کریں…';window.AndroidTTS.exportBackup(JSON.stringify(data));}
  else alert('Backup is available in the Android app.');
 }
@@ -138,7 +140,7 @@ window.onBackupLoaded=function(raw){
   saved=data.scripts;uploads=data.uploads;novels=data.novels||[];publishingQueue=Array.isArray(data.publishingQueue)?data.publishingQueue:[];localStorage.setItem('sk_publish_queue',JSON.stringify(publishingQueue));localStorage.setItem('sk_novels',JSON.stringify(novels));
   localStorage.setItem('sk_saved',JSON.stringify(saved));
   localStorage.setItem('sk_uploads',JSON.stringify(uploads));
-  if(['en','hi','ur'].includes(data.language)){localStorage.setItem('sk_language',data.language);restoreLanguage();}
+  if(['hi','ur'].includes(data.language)){localStorage.setItem('sk_story_language',data.language);restoreLanguage();}
   renderSaved();renderUploads();
   if($('backupStatus'))$('backupStatus').textContent='بیک اپ بحال ہوگیا ✓';
   alert('آپ کا SAFWAN KIDS ڈیٹا بحال ہوگیا۔');
@@ -156,7 +158,7 @@ function saveGeminiKey(){
 }
 function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'text':'password';}
 function generateAIStory(){
- const lang=currentAppLanguage(),topic=$('topic').value.trim()||'دوستی، ایمانداری اور مدد';
+ const lang=currentStoryLanguage(),topic=$('topic').value.trim()||'دوستی، ایمانداری اور مدد';
  const kind=$('kind').value,category=$('category').value;
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI کہانی Android ایپ میں دستیاب ہے۔';return;}
  $('aiStatus').textContent='AI کہانی تیار ہو رہی ہے…';
@@ -166,7 +168,7 @@ function generateAIStory(){
  window.AndroidTTS.generateStory(prompt);
 }
 window.onGeminiStory=function(text){
- const lang=currentAppLanguage();
+ const lang=currentStoryLanguage();
  const letters=(text.match(/\p{L}/gu)||[]).length;
  const nativeLetters=(text.match(lang==='ur'?/[\u0600-\u06FF]/g:/[\u0900-\u097F]/g)||[]).length;
  if(letters>40&&nativeLetters/letters<0.55){
@@ -183,7 +185,7 @@ window.onGeminiStory=function(text){
 };
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='قسط بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
 
-function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,currentAppLanguage());}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
+function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,window.currentStory.language||currentStoryLanguage());}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
 function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
 function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
@@ -192,14 +194,15 @@ function createStoryVideo(){
  window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text);
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
-window.onVideoReady=function(uri){const el=$('videoStatus');if(el){el.style.display='block';el.innerHTML='ویڈیو گیلری میں محفوظ ہوگئی ✓<br><video controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;margin-top:10px;border-radius:14px;background:#000" src="'+String(uri).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></video>';}};
+window.onTtsError=function(message){const el=$('aiStatus');if(el)el.textContent=message||'The selected Urdu/Hindi voice is not installed. Install the matching Android text-to-speech voice and try again.';};
+window.onVideoReady=function(uri){const el=$('videoStatus');if(el){el.style.display='block';el.innerHTML='Video saved to Gallery ✓<br><video controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;margin-top:10px;border-radius:14px;background:#000" src="'+String(uri).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></video>';}};
 window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
 
 let publishingQueue=JSON.parse(localStorage.getItem('sk_publish_queue')||'[]');
 function renderPublishingScripts(){const e=$('pubScript');if(!e)return;const old=e.value;e.innerHTML='<option value="">اسکرپٹ منتخب کریں</option>'+saved.map(x=>'<option value="'+escapeHtml(x.id||'')+'">'+escapeHtml(x.title||'Untitled')+'</option>').join('');if(saved.some(x=>x.id===old))e.value=old;}
 function renderPublishingQueue(){const e=$('pubQueue');if(!e)return;e.innerHTML=publishingQueue.length?publishingQueue.slice().reverse().map(q=>'<div class="story"><h4>'+escapeHtml(q.title)+'</h4><p>'+escapeHtml(q.category)+' • '+escapeHtml(q.createdAt)+'</p><p class="notice">پلیٹ فارمز: '+escapeHtml(q.platforms.join(', '))+' — اسٹیٹس: کنکشن درکار</p></div>').join(''):'<div class="panel muted">ابھی کوئی پلان نہیں۔</div>';}
 function preparePublishingPlan(){const sid=$('pubScript').value;const item=saved.find(x=>x.id===sid);const title=$('pubTitle').value.trim()||(item&&item.title)||'';const audience=$('pubAudience').value;const platforms=[];if($('pubYoutube').checked)platforms.push('YouTube');if($('pubFacebook').checked)platforms.push('Facebook');if($('pubInstagram').checked)platforms.push('Instagram');if(!item||!title||!audience||!platforms.length){$('pubStatus').textContent='اسکرپٹ، عنوان، درست audience اور کم از کم ایک پلیٹ فارم منتخب کریں۔';return;}if(publishingQueue.some(q=>q.scriptId===sid&&q.status!=='published')){$('pubStatus').textContent='یہ اسکرپٹ پہلے سے پبلشنگ قطار میں ہے۔';return;}const category=$('pubCategory').value;publishingQueue.push({id:'pub_'+Date.now(),scriptId:sid,title,caption:$('pubCaption').value.trim(),category,audience,playlistRule:category+' playlist',platforms,createdAt:new Date().toLocaleString(),status:'credentials_pending'});localStorage.setItem('sk_publish_queue',JSON.stringify(publishingQueue));$('pubStatus').textContent='پلان محفوظ ہوگیا؛ ابھی ویڈیو اپلوڈ نہیں ہوئی۔ اکاؤنٹ کنکشن باقی ہے۔';renderPublishingQueue();}
-function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';document.getElementById('language').value=l;setLanguage(l);}
+function restoreLanguage(){setLanguage('en');const l=currentStoryLanguage();if($('storyLanguage'))$('storyLanguage').value=l;}
 
 restoreLanguage();renderNovelList();renderUploadScriptOptions();
 </script></body></html>
