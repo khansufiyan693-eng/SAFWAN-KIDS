@@ -111,7 +111,7 @@ class MainActivity : Activity() {
                     }
                     return 0
                 }
-                if (tag.isBlank() || compare(latest, current) <= 0) { updateResult("آپ کی ایپ تازہ ترین ورژن " + BuildConfig.VERSION_NAME + " پر ہے۔"); return@thread }
+                if (tag.isBlank() || compare(latest, current) <= 0) { updateResult("آپ کی ایپ تازہ ترین ورژن " + currentVersionName + " پر ہے۔"); return@thread }
                 val assets = release.optJSONArray("assets") ?: throw IllegalStateException("ریلیز میں APK فائل موجود نہیں۔")
                 var apkUrl: String? = null
                 for (i in 0 until assets.length()) {
