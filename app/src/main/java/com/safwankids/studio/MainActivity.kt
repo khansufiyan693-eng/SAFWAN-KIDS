@@ -14,6 +14,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import org.json.JSONObject
+import java.io.BufferedReader
 import android.media.MediaRecorder
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -40,6 +42,9 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val videoBusy = AtomicBoolean(false)
+    private var pendingBackupJson: String? = null
+    private val requestExportBackup = 7101
+    private val requestImportBackup = 7102
 
     private fun jsCallback(name: String, payload: String) {
         runOnUiThread {
@@ -68,6 +73,36 @@ class MainActivity : Activity() {
         fun copy(text: String) {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("SAFWAN KIDS", text))
+        }
+        @JavascriptInterface
+        fun exportBackup(json: String) {
+            runOnUiThread {
+                try {
+                    pendingBackupJson = json
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_TITLE, "SAFWAN-KIDS-backup.json")
+                    }
+                    startActivityForResult(intent, requestExportBackup)
+                } catch (e: Exception) {
+                    jsCallback("onBackupError", JSONObject.quote(e.message ?: "Could not open save dialog."))
+                }
+            }
+        }
+        @JavascriptInterface
+        fun importBackup() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/json"
+                    }
+                    startActivityForResult(intent, requestImportBackup)
+                } catch (e: Exception) {
+                    jsCallback("onBackupError", JSONObject.quote(e.message ?: "Could not open file picker."))
+                }
+            }
         }
         @JavascriptInterface
         fun createVideo(title: String, script: String) {
@@ -251,6 +286,38 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("file:///android_asset/index.html")
     }
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode == requestExportBackup || requestCode == requestImportBackup) {
+                pendingBackupJson = null
+                jsCallback("onBackupCancelled", "true")
+            }
+            return
+        }
+        val uri = data.data!!
+        try {
+            when (requestCode) {
+                requestExportBackup -> {
+                    val content = pendingBackupJson ?: throw IllegalStateException("No backup data is ready.")
+                    contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
+                        ?: throw IllegalStateException("Could not write backup file.")
+                    pendingBackupJson = null
+                    jsCallback("onBackupSaved", "true")
+                }
+                requestImportBackup -> {
+                    val content = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("Could not read backup file.")
+                    jsCallback("onBackupLoaded", JSONObject.quote(content))
+                }
+            }
+        } catch (e: Exception) {
+            pendingBackupJson = null
+            jsCallback("onBackupError", JSONObject.quote(e.message ?: "Backup operation failed."))
+        }
+    }
+
     override fun onDestroy() { tts?.stop(); tts?.shutdown(); super.onDestroy() }
     override fun onSaveInstanceState(outState: Bundle) { web.saveState(outState); super.onSaveInstanceState(outState) }
     @Deprecated("Deprecated in Android")
