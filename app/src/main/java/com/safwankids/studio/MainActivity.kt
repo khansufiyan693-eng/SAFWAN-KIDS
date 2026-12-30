@@ -610,45 +610,159 @@ class MainActivity : Activity() {
     private data class EncodedAudioSample(val bytes: ByteArray, val ptsUs: Long, val flags: Int)
     private data class EncodedNarration(val format: MediaFormat, val samples: List<EncodedAudioSample>, val durationUs: Long)
 
+    private data class PcmWav(val sampleRate: Int, val channels: Int, val bitsPerSample: Int, val audioFormat: Int, val pcm: ByteArray)
+
+    private fun splitNarrationText(value: String, maxChars: Int = 2200): List<String> {
+        val source = value.trim()
+        if (source.isEmpty()) return emptyList()
+        val chunks = ArrayList<String>()
+        var start = 0
+        while (start < source.length) {
+            var end = minOf(start + maxChars, source.length)
+            if (end < source.length) {
+                val boundary = source.lastIndexOf(' ', end)
+                if (boundary > start + maxChars / 2) end = boundary
+            }
+            val part = source.substring(start, end).trim()
+            if (part.isNotEmpty()) chunks.add(part)
+            start = end
+            while (start < source.length && source[start].isWhitespace()) start++
+        }
+        return chunks
+    }
+
+    private fun readPcmWav(file: File): PcmWav {
+        val bytes = file.readBytes()
+        if (bytes.size < 44 || String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(bytes, 8, 4, Charsets.US_ASCII) != "WAVE") {
+            throw IllegalStateException("Android TTS returned an invalid WAV audio file.")
+        }
+        val header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        var offset = 12
+        var format = 0
+        var channels = 0
+        var sampleRate = 0
+        var bits = 0
+        var pcmOffset = -1
+        var pcmSize = 0
+        while (offset + 8 <= bytes.size) {
+            val name = String(bytes, offset, 4, Charsets.US_ASCII)
+            val size = header.getInt(offset + 4).coerceAtLeast(0)
+            val dataStart = offset + 8
+            if (dataStart.toLong() + size.toLong() > bytes.size.toLong()) break
+            if (name == "fmt " && size >= 16) {
+                format = header.getShort(dataStart).toInt() and 0xffff
+                channels = header.getShort(dataStart + 2).toInt() and 0xffff
+                sampleRate = header.getInt(dataStart + 4)
+                bits = header.getShort(dataStart + 14).toInt() and 0xffff
+            } else if (name == "data") {
+                pcmOffset = dataStart
+                pcmSize = size
+                break
+            }
+            offset = dataStart + size + (size and 1)
+        }
+        if (format != 1 || channels !in 1..2 || sampleRate !in 8000..48000 || bits != 16 || pcmOffset < 0 || pcmSize <= 0) {
+            throw IllegalStateException("The installed voice returned an unsupported audio format. Please update or install the phone's offline speech voice.")
+        }
+        return PcmWav(sampleRate, channels, bits, format, bytes.copyOfRange(pcmOffset, pcmOffset + pcmSize))
+    }
+
+    private fun writeCombinedWav(output: File, wavs: List<PcmWav>) {
+        if (wavs.isEmpty()) throw IllegalStateException("No narration audio was generated.")
+        val first = wavs.first()
+        if (wavs.any { it.sampleRate != first.sampleRate || it.channels != first.channels || it.bitsPerSample != first.bitsPerSample || it.audioFormat != first.audioFormat }) {
+            throw IllegalStateException("The phone changed speech audio format while generating narration. Please use one installed voice.")
+        }
+        val totalSize = wavs.sumOf { it.pcm.size }
+        if (totalSize <= 0) throw IllegalStateException("Narration audio is empty.")
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII))
+        header.putInt(36 + totalSize)
+        header.put("WAVE".toByteArray(Charsets.US_ASCII))
+        header.put("fmt ".toByteArray(Charsets.US_ASCII))
+        header.putInt(16)
+        header.putShort(1.toShort())
+        header.putShort(first.channels.toShort())
+        header.putInt(first.sampleRate)
+        header.putInt(first.sampleRate * first.channels * 2)
+        header.putShort((first.channels * 2).toShort())
+        header.putShort(16.toShort())
+        header.put("data".toByteArray(Charsets.US_ASCII))
+        header.putInt(totalSize)
+        FileOutputStream(output).use { stream ->
+            stream.write(header.array())
+            wavs.forEach { stream.write(it.pcm) }
+            stream.fd.sync()
+        }
+    }
+
     private fun synthesizeNarrationWav(text: String, language: String, output: File) {
-        val completed = CountDownLatch(1)
-        var failure: String? = null
-        val utteranceId = "safwan-video-${System.currentTimeMillis()}"
         val readyDeadline = System.currentTimeMillis() + 15000L
         while (!ttsReady && System.currentTimeMillis() < readyDeadline) Thread.sleep(100)
         if (!ttsReady) throw IllegalStateException("Android text-to-speech is still starting. Please try again.")
-        runOnUiThread {
-            try {
-                val engine = tts ?: throw IllegalStateException("Android text-to-speech is not available.")
-                val locale = when (language) {
-                    "ur" -> Locale("ur", "PK")
-                    "hi" -> Locale("hi", "IN")
-                    else -> Locale("en", "IN")
-                }
-                val languageResult = engine.setLanguage(locale)
-                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    throw IllegalStateException(if (language == "hi") "Hindi voice is not installed. Install a Hindi voice in Android text-to-speech settings." else if (language == "ur") "Urdu voice is not installed. Install an Urdu voice in Android text-to-speech settings." else "English voice is not installed.")
-                }
-                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) {}
-                    override fun onDone(id: String?) { if (id == utteranceId) completed.countDown() }
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(id: String?) { if (id == utteranceId) { failure = "Narration synthesis failed."; completed.countDown() } }
-                    override fun onError(id: String?, errorCode: Int) { if (id == utteranceId) { failure = "Narration synthesis failed (code $errorCode)."; completed.countDown() } }
-                })
-                val result = engine.synthesizeToFile(text, Bundle(), output, utteranceId)
-                if (result != TextToSpeech.SUCCESS) {
-                    failure = "Android could not create the narration audio."
-                    completed.countDown()
-                }
-            } catch (e: Exception) {
-                failure = e.message ?: "Narration could not be generated."
-                completed.countDown()
-            }
+        val engine = tts ?: throw IllegalStateException("Android text-to-speech is not available.")
+        val locale = when (language) {
+            "ur" -> Locale("ur", "PK")
+            "hi" -> Locale("hi", "IN")
+            else -> Locale("en", "IN")
         }
-        if (!completed.await(120, TimeUnit.SECONDS)) throw IllegalStateException("Narration took too long. Please try a shorter script.")
-        failure?.let { throw IllegalStateException(it) }
-        if (!output.exists() || output.length() < 48) throw IllegalStateException("Narration audio file is empty.")
+        val languageResult = engine.setLanguage(locale)
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            throw IllegalStateException(if (language == "hi") "Hindi voice is not installed. Install a Hindi voice in Android text-to-speech settings."
+                else if (language == "ur") "Urdu voice is not installed. Install an Urdu voice in Android text-to-speech settings."
+                else "English voice is not installed.")
+        }
+
+        val parts = splitNarrationText(text)
+        if (parts.isEmpty()) throw IllegalStateException("The selected story has no narration text.")
+        val wavParts = ArrayList<PcmWav>()
+        val tempFiles = ArrayList<File>()
+        try {
+            parts.forEachIndexed { index, part ->
+                val partFile = File(cacheDir, "safwan_voice_${System.currentTimeMillis()}_${index}.wav")
+                tempFiles.add(partFile)
+                val completed = CountDownLatch(1)
+                var failure: String? = null
+                val utteranceId = "safwan-video-${System.currentTimeMillis()}-${index}"
+                runOnUiThread {
+                    try {
+                        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(id: String?) {}
+                            override fun onDone(id: String?) { if (id == utteranceId) completed.countDown() }
+                            @Deprecated("Deprecated in Java")
+                            override fun onError(id: String?) {
+                                if (id == utteranceId) {
+                                    failure = "Narration synthesis failed. Check that the selected voice is installed and available offline."
+                                    completed.countDown()
+                                }
+                            }
+                            override fun onError(id: String?, errorCode: Int) {
+                                if (id == utteranceId) {
+                                    failure = "Narration synthesis failed (code $errorCode). Check/update the installed ${language.uppercase()} speech voice, then try again."
+                                    completed.countDown()
+                                }
+                            }
+                        })
+                        val result = engine.synthesizeToFile(part, Bundle(), partFile, utteranceId)
+                        if (result != TextToSpeech.SUCCESS) {
+                            failure = "Android could not start narration audio generation."
+                            completed.countDown()
+                        }
+                    } catch (e: Exception) {
+                        failure = e.message ?: "Narration could not be generated."
+                        completed.countDown()
+                    }
+                }
+                if (!completed.await(90, TimeUnit.SECONDS)) throw IllegalStateException("Narration took too long. Please try again.")
+                failure?.let { throw IllegalStateException(it) }
+                if (!partFile.exists() || partFile.length() < 48) throw IllegalStateException("The speech engine did not create narration audio.")
+                wavParts.add(readPcmWav(partFile))
+            }
+            writeCombinedWav(output, wavParts)
+        } finally {
+            tempFiles.forEach { if (it.exists()) it.delete() }
+        }
     }
 
 
