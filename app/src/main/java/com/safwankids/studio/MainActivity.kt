@@ -85,7 +85,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.4.11"
+    private val currentVersionName = "1.4.12"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
@@ -542,9 +542,19 @@ class MainActivity : Activity() {
     }
 
     private fun extractCharacterDialogue(value: String): List<Pair<String, String>> {
-        val linePattern = Regex("""^\s*(Hania|Ammar Khan|Safwan|Zaidan)\s*[:：]\s*(.+?)\s*$""", setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
+        val linePattern = Regex(
+            """^\s*(?:[-*•]\s*)?(?:\*{1,2})?(Hania|Ammar Khan|Safwan|Zaidan|ہانیہ|عمار خان|سفوان|زیدان|हानिया|अम्मार खान|सफवान|ज़ैदान)(?:\*{1,2})?\s*[:：]\s*(.+?)\s*$""",
+            setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE)
+        )
         return linePattern.findAll(value).mapNotNull { match ->
-            val speaker = match.groupValues[1].trim()
+            val rawSpeaker = match.groupValues[1].trim()
+            val speaker = when (rawSpeaker.lowercase()) {
+                "ہانیہ", "हानिया" -> "Hania"
+                "عمار خان", "अम्मार खान" -> "Ammar Khan"
+                "سفوان", "सफवान" -> "Safwan"
+                "زیدان", "ज़ैदान" -> "Zaidan"
+                else -> rawSpeaker
+            }
             val words = cleanNarrationText(match.groupValues[2]).trim()
             if (words.isBlank()) null else speaker to words
         }.toList()
