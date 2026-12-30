@@ -210,7 +210,7 @@ function createNextStoryPreview(){
  const scenes=item.story.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).slice(0,2);
  if(!scenes.length){$('storyPreview'+item.index).textContent='Preview could not be prepared.';createNextStoryPreview();return;}
  $('previewStatus').textContent=(currentStoryLanguage()==='ur'?'پریویو ':'Preview ')+(item.index+1)+' / 3 — Preparing video…';
- window.AndroidTTS.createVideo('Shorts Preview '+(item.index+1)+' | Shorts',scenes.join('\n\n'));
+ window.AndroidTTS.createVideo('Preview '+(item.index+1)+' | '+$('kind').value,scenes.join('\n\n'));
 }
 
 function showChosenStory(text,index){
