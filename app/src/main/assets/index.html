@@ -167,8 +167,8 @@ function generateAIStory(){
 }
 window.onGeminiStory=function(text){
  const lang=currentAppLanguage();
- const letters=(text.match(/\\p{L}/gu)||[]).length;
- const nativeLetters=(text.match(lang==='ur'?/[\\u0600-\\u06FF]/g:/[\\u0900-\\u097F]/g)||[]).length;
+ const letters=(text.match(/\p{L}/gu)||[]).length;
+ const nativeLetters=(text.match(lang==='ur'?/[\u0600-\u06FF]/g:/[\u0900-\u097F]/g)||[]).length;
  if(letters>40&&nativeLetters/letters<0.55){
   if(!window.languageRetryDone){window.languageRetryDone=true;$('aiStatus').textContent='زبان درست کی جا رہی ہے…';const target=lang==='ur'?'Urdu in Urdu Arabic script':'Hindi in Devanagari script';window.AndroidTTS.generateStory('Translate and rewrite the entire following story into '+target+'. Every title, scene heading, narration and dialogue must use only the target script. Do not include English or Roman text. Return only the rewritten story.\\n\\n'+text);return;}
   window.languageRetryDone=false;$('aiStatus').textContent='کہانی مطلوبہ اردو/ہندی رسم الخط میں نہیں بنی۔ دوبارہ کوشش کریں۔';if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent=$('aiStatus').textContent;}return;
