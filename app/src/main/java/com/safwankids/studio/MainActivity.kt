@@ -345,6 +345,9 @@ class MainActivity : Activity() {
                         }
                         zip.closeEntry()
                     }
+                    // Consume the authenticated-encryption trailer so a wrong password or tampered archive is rejected.
+                    val verifyBuffer = ByteArray(32768)
+                    while (decrypted.read(verifyBuffer) >= 0) { }
                 }
             }
         } ?: throw IllegalStateException("Could not read the backup archive.")
