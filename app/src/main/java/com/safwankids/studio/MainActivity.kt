@@ -106,10 +106,11 @@ class MainActivity : Activity() {
             surface = recorder.surface
             recorder.start()
             val total = scenes.size + 1
+            val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
             val frameMs = 1000L / 15L
             for (index in 0 until total) {
                 val text = if (index == 0) title else scenes[index - 1]
-                val duration = if (index == 0) 2 else 4
+                val duration = if (index == 0) 2 else sceneSeconds
                 val frames = duration * 15
                 for (frame in 0 until frames) {
                     val canvas = surface.lockCanvas(null)
@@ -118,7 +119,7 @@ class MainActivity : Activity() {
                     } finally {
                         surface.unlockCanvasAndPost(canvas)
                     }
-                    if (frame % 15 == 0) jsCallback("onVideoProgress", "${((index * duration + frame / 15) * 100 / (total * 4 + 2))}")
+                    if (frame % 15 == 0) jsCallback("onVideoProgress", "${((index * duration + frame / 15) * 100 / (scenes.size * sceneSeconds + 2))}")
                     Thread.sleep(frameMs)
                 }
             }
