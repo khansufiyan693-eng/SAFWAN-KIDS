@@ -34,7 +34,7 @@ Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflo
 
 
 ## Current build
-- Version 1.3.5 (versionCode 8).
+- Version 1.3.6 (versionCode 8).
 - App interface is English; story and narration language can be selected separately as Urdu or Hindi.
 - Template stories and AI-generated story titles use the selected story language.
 - Script IDs are stable and are migrated into local storage; publishing plans are included in JSON backup/restore.
