@@ -6,7 +6,8 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - English app interface with separate Urdu and Hindi story-language selection
 - Urdu/Hindi-only story templates plus Gemini AI story generation for Long Video and Shorts featuring Hania, Ammar Khan, Safwan and Zaidan; generated story language is validated and retried if the script is wrong
 - Local script library and YouTube publishing log with duplicate Video ID checks, published status, video ID, link and date
-- On-device text-to-speech playback
+- On-device Urdu/Hindi text-to-speech playback and MP4 narration synthesis
+- MP4 audio track with synthesized narration plus a procedurally generated original background melody
 - Action-first AI story prompts with scene actions, speaker-labelled dialogue, camera cues and sound/music cues
 - Script saving now verifies the local save and reports storage errors
 - Native H.264 MP4 renderer using MediaCodec byte-buffer encoding; current artwork remains 2D story-card animation (not production-grade 3D)
@@ -21,20 +22,21 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 - No Firebase or multi-user login is required for the intended single-device personal-use setup.
 
 ## Current limitations
-- Current MP4 renderer is a simple animated story-card video; it does not yet mix narration/music into the MP4 or create production-grade character animation.
-- Voice playback is available on-device, but exportable narration tracks and audio/video mixing remain to be implemented.
+- The MP4 renderer still uses 2D Canvas-drawn characters and story cards with simple bobbing motion; it is not true 3D animation, has no detailed character rigs, and has no lip-sync or cinematic scene environments.
+- MP4 narration and a procedurally generated original melody are mixed into the video. Voice quality and Urdu/Hindi availability depend on the Android text-to-speech engine and installed voice data. The background melody is synthesized in-app, not a professionally recorded soundtrack.
 - YouTube publishing log is manual until a compliant creator-facing OAuth upload integration is configured.
+- Direct YouTube, Facebook and Instagram OAuth connections and actual uploads are not implemented; the publishing section currently saves plans and requires account-connection work.
 - The app does not yet fetch live channel analytics or live trends.
+- Secure backup/restore and MP4 creation still need real-device tests on supported Android phones.
 - Secure backup requires the same password for restore; losing the password makes the archive unrecoverable. Gemini API key is additionally encrypted inside the backup and re-encrypted with the new phone's Android Keystore on restore.
 - Trend cards are starter ideas until the YouTube Data API is connected.
-- Analytics are not yet connected.
 
 ## Build
 Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflow uploads the `SAFWAN-KIDS-APK` artifact.
 
 
 ## Current build
-- Version 1.3.8 (versionCode 12).
+- Version 1.3.9 (versionCode 13).
 - App interface is English; story and narration language can be selected separately as Urdu or Hindi.
 - Template stories and AI-generated story titles use the selected story language.
 - Script IDs are stable and are migrated into local storage; publishing plans are included in JSON backup/restore.
