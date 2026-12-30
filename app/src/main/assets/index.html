@@ -54,9 +54,15 @@ function makeStory(){
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveCurrent(){if(!window.currentStory)return;saved.unshift(window.currentStory);localStorage.setItem('sk_saved',JSON.stringify(saved));alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ محفوظ ہوگیا'})[currentAppLanguage()])}
 function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
-function renderSaved(){$('saved').innerHTML=saved.length?saved.map((s,i)=>'<div class="story"><h4>'+escapeHtml(s.title)+'</h4><span class="muted">'+escapeHtml(s.date)+'</span><p>'+escapeHtml(s.text)+'</p></div>').join(''):'<div class="panel muted">ابھی کوئی اسکرپٹ محفوظ نہیں۔</div>'}
+function renderSaved(){
+ const empty={en:'No scripts saved yet.',hi:'अभी कोई स्क्रिप्ट सेव नहीं है।',ur:'ابھی کوئی اسکرپٹ محفوظ نہیں۔'}[currentAppLanguage()];
+ $('saved').innerHTML=saved.length?saved.map(s=>'<div class="story"><h4>'+escapeHtml(s.title)+'</h4><span class="muted">'+escapeHtml(s.date)+'</span><p>'+escapeHtml(s.text)+'</p></div>').join(''):'<div class="panel muted">'+empty+'</div>';
+}
 function recordUpload(){let id=$('ytId').value.trim(),title=$('ytTitle').value.trim(),lang=currentAppLanguage();if(!id||!title){alert(({en:'Enter a title and Video ID',hi:'टाइटल और Video ID डालें',ur:'عنوان اور Video ID درج کریں'})[lang]);return}if(uploads.some(x=>x.id.toLowerCase()===id.toLowerCase())){alert(({en:'This video is already in your records',hi:'यह वीडियो पहले से रिकॉर्ड में है',ur:'یہ ویڈیو پہلے سے ریکارڈ میں موجود ہے'})[lang]);return}uploads.unshift({id,title,date:new Date().toLocaleString()});localStorage.setItem('sk_uploads',JSON.stringify(uploads));$('ytId').value='';$('ytTitle').value='';renderUploads();alert(({en:'Publishing record saved',hi:'पब्लिशिंग रिकॉर्ड सेव हो गया',ur:'پبلشنگ ریکارڈ محفوظ ہوگیا'})[lang])}
-function renderUploads(){$('uploads').innerHTML=uploads.length?uploads.map(x=>'<div class="story"><b>✓ '+escapeHtml(x.title)+'</b><p>Video ID: '+escapeHtml(x.id)+'<br>'+escapeHtml(x.date)+'</p></div>').join(''):'<p class="muted">ابھی کوئی پبلشنگ ریکارڈ نہیں۔</p>'}
+function renderUploads(){
+ const empty={en:'No publishing records yet.',hi:'अभी कोई पब्लिशिंग रिकॉर्ड नहीं है।',ur:'ابھی کوئی پبلشنگ ریکارڈ نہیں۔'}[currentAppLanguage()];
+ $('uploads').innerHTML=uploads.length?uploads.map(x=>'<div class="story"><b>✓ '+escapeHtml(x.title)+'</b><p>Video ID: '+escapeHtml(x.id)+'<br>'+escapeHtml(x.date)+'</p></div>').join(''):'<p class="muted">'+empty+'</p>';
+}
 
 // Language selection: simple Indian English is the default.
 const languageText={
