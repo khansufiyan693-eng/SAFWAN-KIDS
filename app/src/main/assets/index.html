@@ -59,6 +59,7 @@ hi:{
 },
 ur:{}
 };
+function currentAppLanguage(){return localStorage.getItem('sk_language')||'en';}
 function setLanguage(lang){
  localStorage.setItem('sk_language',lang);
  document.documentElement.lang=lang;document.documentElement.dir=lang==='ur'?'rtl':'ltr';
