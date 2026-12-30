@@ -506,7 +506,7 @@ class MainActivity : Activity() {
         return value
             .replace(Regex("(?m)^\\s*(?:منظر|दृश्य|Scene)\\s*\\d+\\s*$"), "")
             .replace(Regex("(?m)^\\s*===OPTION\\s+\\d+===\\s*$"), "")
-            .replace(Regex("[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]"), " ")
+            .replace(Regex("[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]"), " ")
             .replace(Regex("[ \\t]{2,}"), " ")
             .trim()
     }
@@ -1209,6 +1209,8 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
+        web.settings.allowContentAccess = true
+        web.settings.allowFileAccessFromFileURLs = true
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                 val uri = Uri.parse(url)
