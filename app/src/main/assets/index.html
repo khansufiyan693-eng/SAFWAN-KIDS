@@ -179,30 +179,47 @@ function saveGeminiKey(){
 }
 function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'text':'password';}
 function generateAIStory(){
- const lang=currentStoryLanguage(),topic=$('topic').value.trim()||'دوستی، ایمانداری اور مدد';
- const kind=$('kind').value,category=$('category').value,contentFormat=$('contentFormat')?.value||'Islamic cartoon story';
- if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI کہانی Android ایپ میں دستیاب ہے۔';return;}
- $('aiStatus').textContent='Generating story…';
- const language=lang==='ur'?'صرف اردو رسم الخط':'केवल हिन्दी देवनागरी लिपि';
- window.languageRetryDone=false;
- const prompt='Create an original child-safe '+contentFormat+' '+kind+' for SAFWAN KIDS. OUTPUT LANGUAGE STRICTLY '+language+'. All headings, actions, dialogue and lyrics must use only that script; no Roman Urdu/Hindi. Include only the four original SAFWAN KIDS child characters: Hania, Ammar Khan, Safwan and Zaidan. Do not add animals or unrelated main characters. Write it as a VISUAL PLAY designed for stylized 3D character animation, not an essay and not a narrator reading paragraphs. Give each scene clear 3D blocking (where every child stands and moves in depth), distinct full-body actions, facial emotion, hand gestures, and a camera move such as wide shot, close-up, pan or orbit. Keep character positions and clothing consistent between scenes. Every scene must contain: (1) a clear place and time, (2) visible character actions and facial emotions, (3) camera/view change, (4) short spoken dialogue with the speaker name before each line, (5) a sound effect or musical cue, and (6) a simple transition to the next scene. Characters must speak to one another and physically do things: board the school bus, wave, help, search, build, sing, laugh, react and solve the problem as appropriate to the topic. Use childlike natural short sentences, a catchy repeated chorus if this is a poem/nasheed; for School Bus Journey Nasheed, show the children getting ready, boarding safely, greeting the driver, singing together during the ride, reaching school and learning a good habit; and a warm positive ending. Islamic content must be respectful and factually cautious; do not invent Quran or Hadith quotations. Topic: '+topic+'. Category: '+category+'. For Long Video write 8-10 fully staged scenes; for Shorts write 3-4. Keep dialogue lively and make the first 5 seconds visually exciting. Return the complete production-ready script only.';
+ const lang=currentStoryLanguage(),topic=$('topic').value.trim();
+ if(!topic){$('aiStatus').textContent=lang==='ur'?'پہلے کہانی کا عنوان یا موضوع لکھیں۔':'पहले कहानी का शीर्षक या विषय लिखें।';$('topic').focus();return;}
+ const kind=$('kind').value,category=$('category').value;
+ if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI story generation is available in the Android app.';return;}
+ $('aiStatus').textContent=lang==='ur'?'ایک عنوان سے تین الگ کہانیاں تیار ہو رہی ہیں…':'एक विषय पर तीन अलग कहानियाँ तैयार हो रही हैं…';
+ window.languageRetryDone=false;window.pendingStoryOptions=null;
+ const language=lang==='ur'?'Urdu in Urdu script only':'Hindi in Devanagari script only';
+ const prompt='You are the creative story studio for SAFWAN KIDS. The user supplied only this topic: "'+topic+'". Create THREE genuinely different, complete, original child-safe story choices based on that topic. Do not ask the user for more details. Write all story content, headings, scene directions and dialogue in '+language+'. The four recurring child characters must keep their names Hania, Ammar Khan, Safwan and Zaidan, but their story roles, outfits, props and actions may change naturally to fit each plot. Do not force all four into every scene if the story does not need them. Do not add animals or unrelated main characters unless the topic requires them. Each option must have a different plot, setting, conflict and ending; avoid repeating the same story with changed names. Automatically invent a fitting location, time of day, season/weather, clothing, props, background ambience, sound effects and music cues from that option\'s story. Make every scene visually filmable as a 3D animated cartoon: specify the environment, weather, character positions and movement, facial expressions, camera shot/movement, short speaker-labelled dialogue, ambient sound/effect and transition. Keep character appearance consistent within each option. Use lively child-friendly dialogue, an exciting opening, a clear gentle conflict and a satisfying positive ending. Respect Islamic facts; never invent Quran or Hadith quotations. For '+kind+', create 8-10 concise but fully staged scenes per option; for Shorts create 3-4 scenes. Return exactly three options separated by these exact markers on their own lines: ===OPTION 1===, ===OPTION 2===, ===OPTION 3===. Give each option its own title in the selected script. Do not include an introduction or commentary.';
  window.AndroidTTS.generateStory(prompt);
 }
+function showChosenStory(text,index){
+ const lang=currentStoryLanguage(),topic=$('topic').value.trim();
+ const titleMatch=text.match(/(?:عنوان|शीर्षक)\s*[:：]\s*([^\n]+)/);
+ const title=titleMatch?titleMatch[1].trim():(topic|| (lang==='ur'?'نئی کہانی':'नई कहानी'));
+ const obj={id:'script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),title:title+' | SAFWAN KIDS',kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:lang,source:'Gemini AI',option:index+1,topic:topic};
+ window.currentStory=obj;
+ $('output').innerHTML='<div class="story"><h4>'+escapeHtml(obj.title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">Save Script</button><button class="btn alt" onclick="copyText()">Copy</button><button class="btn alt" onclick="speakStory()">🔊 Play Voice</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button></div><span id="videoStatus" class="muted"></span></div>';
+ $('aiStatus').textContent=lang==='ur'?'منتخب کہانی تیار ہے۔ محفوظ کریں یا ویڈیو بنائیں۔':'चुनी हुई कहानी तैयार है। सेव करें या वीडियो बनाएँ।';
+}
+window.chooseStoryOption=function(index){
+ const options=window.pendingStoryOptions||[];
+ if(!options[index])return;
+ showChosenStory(options[index],index);
+};
 window.onGeminiStory=function(text){
  const lang=currentStoryLanguage();
  const letters=(text.match(/\p{L}/gu)||[]).length;
  const nativeLetters=(text.match(lang==='ur'?/[\u0600-\u06FF]/g:/[\u0900-\u097F]/g)||[]).length;
  if(letters>40&&nativeLetters/letters<0.55){
-  if(!window.languageRetryDone){window.languageRetryDone=true;$('aiStatus').textContent='Correcting the story language…';const target=lang==='ur'?'Urdu in Urdu Arabic script':'Hindi in Devanagari script';window.AndroidTTS.generateStory('Translate and rewrite the entire following story into '+target+'. Every title, scene heading, narration and dialogue must use only the target script. Do not include English or Roman text. Return only the rewritten story.\\n\\n'+text);return;}
-  window.languageRetryDone=false;$('aiStatus').textContent='The story was not returned in the selected Urdu/Hindi script. Please try again.';if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent=$('aiStatus').textContent;}return;
+  if(!window.languageRetryDone){window.languageRetryDone=true;$('aiStatus').textContent='Correcting the story language…';const target=lang==='ur'?'Urdu in Urdu Arabic script':'Hindi in Devanagari script';window.AndroidTTS.generateStory('Rewrite all three story options below in '+target+'. Keep the exact ===OPTION 1===, ===OPTION 2=== and ===OPTION 3=== separators. Translate every heading, scene direction, narration and dialogue; do not use English or Roman text except those exact separators. Return only the three options.\n\n'+text);return;}
+  window.languageRetryDone=false;$('aiStatus').textContent='The stories were not returned in the selected Urdu/Hindi script. Please try again.';return;
  }
  window.languageRetryDone=false;
  if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text};$('novelPreview').innerHTML='<div class="panel"><h3>Episode '+p.number+' — Preview</h3><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">Save Episode</button><button class="btn alt" onclick="speakNovelPart()">🔊 Play Voice</button></div></div>';$('novelStatus').textContent='Episode ready. Review it before saving.';return;}
- const title=(lang==='hi'?'नई कहानी':'نئی کہانی')+' | SAFWAN KIDS';
- const obj={id:'script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),title,kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:lang,source:'Gemini AI'};
- window.currentStory=obj;
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">Save Script</button><button class="btn alt" onclick="copyText()">Copy</button><button class="btn alt" onclick="speakStory()">🔊 Play Voice</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button></div></div>';
- $('aiStatus').textContent='AI script generated ✓';
+ const chunks=text.split(/===\s*OPTION\s*[123]\s*===/i).map(x=>x.trim()).filter(Boolean);
+ const options=chunks.length>=2?chunks.slice(0,3):[text.trim()];
+ if(options.length===1){window.pendingStoryOptions=options;showChosenStory(options[0],0);$('aiStatus').textContent='AI generated one story; the model did not return all three options. You can still save this story.';return;}
+ window.pendingStoryOptions=options;
+ const labels=lang==='ur'?['پہلی کہانی','دوسری کہانی','تیسری کہانی']:['पहली कहानी','दूसरी कहानी','तीसरी कहानी'];
+ $('output').innerHTML=options.map((story,i)=>'<div class="story"><h4>'+labels[i]+'</h4><p>'+escapeHtml(story.slice(0,1100))+(story.length>1100?'…':'')+'</p><button class="btn" onclick="chooseStoryOption('+i+')">'+(lang==='ur'?'یہ کہانی منتخب کریں':'यह कहानी चुनें')+'</button></div>').join('');
+ $('aiStatus').textContent=lang==='ur'?'تین الگ کہانیاں تیار ہیں۔ اپنی پسند منتخب کریں۔':'तीन अलग कहानियाँ तैयार हैं। अपनी पसंद चुनें।';
 };
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='Episode generation failed: '+message;}else $('aiStatus').textContent='AI error: '+message;};
 
