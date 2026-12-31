@@ -1,6 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:icon="@drawable/ic_safwan_logo" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="SAFWAN KIDS" android:usesCleartextTraffic="false">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/ic_safwan_logo"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:label="SAFWAN KIDS"
+        android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

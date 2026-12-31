@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Keep the Gemini API key and transient update state local to this device. -->
+    <exclude domain="sharedpref" path="safwan_settings.xml" />
+</full-backup-content>
