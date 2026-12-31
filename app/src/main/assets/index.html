@@ -68,8 +68,10 @@ button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15
 <label class="hint" for="apiKey">API Key</label>
 <input id="apiKey" type="password" autocomplete="new-password" placeholder="API Key یہاں پیسٹ کریں" style="width:100%;padding:12px;border-radius:10px;background:#111a37;color:white;border:1px solid #8290bc66">
 <div class="row" style="margin-top:12px"><button class="secondary" onclick="saveAccount()">محفوظ کریں</button><button class="secondary" onclick="clearApiKey()">API Key ہٹائیں</button></div>
+<button class="primary" style="margin-top:10px" onclick="testGeminiConnection()">🔌 Gemini کنکشن ٹیسٹ کریں</button>
 <p class="hint" id="apiStatus" role="status">API Key کی حالت معلوم کی جا رہی ہے۔</p>
-<p class="hint">نوٹ: API Key محفوظ کرنا، API سے ویڈیو بننے کے برابر نہیں۔ درست provider، endpoint، authentication اور generation format کی تصدیق کے بعد ہی اصل کنکشن اور ٹیسٹ فعال ہوگا۔ کوئی paid درخواست خودکار طور پر نہیں بھیجی جائے گی۔</p>
+<p class="hint" id="geminiTestStatus" role="status">پہلے اپنی محفوظ Gemini API Key درج کریں، پھر کنکشن ٹیسٹ دبائیں۔</p>
+<p class="hint">یہ بٹن صرف ایک مختصر Gemini ٹیکسٹ درخواست بھیج کر API کنکشن چیک کرے گا؛ ویڈیو نہیں بنائے گا۔ درخواست صرف آپ کے بٹن دبانے پر بھیجی جائے گی۔ Google کے API quota یا billing rules لاگو ہو سکتے ہیں۔</p>
 </section>
 </main>
 <script>
@@ -87,6 +89,8 @@ function showStatus(t){const s=document.getElementById('status');s.textContent=t
 function loadAccount(){try{const p=JSON.parse(localStorage.getItem(PROFILE_STORE)||'{}');document.getElementById('profileName').value=p.name||'';document.getElementById('profileEmail').value=p.email||'';document.getElementById('apiProvider').value=p.provider||'';document.getElementById('apiEndpoint').value=p.endpoint||'';}catch(e){}const b=window.SAFWANKIDS;if(b&&b.hasApiKey){document.getElementById('apiStatus').textContent=b.hasApiKey()?'API Key فون میں encrypted محفوظ ہے۔':'ابھی API Key محفوظ نہیں۔';}else{document.getElementById('apiStatus').textContent='اس APK میں محفوظ API Key bridge دستیاب نہیں؛ اپ ڈیٹ درکار ہے۔';}}
 function saveAccount(){const p={name:document.getElementById('profileName').value.trim(),email:document.getElementById('profileEmail').value.trim(),provider:document.getElementById('apiProvider').value.trim(),endpoint:document.getElementById('apiEndpoint').value.trim()};localStorage.setItem(PROFILE_STORE,JSON.stringify(p));const key=document.getElementById('apiKey').value.trim();const b=window.SAFWANKIDS;if(key&&b&&b.saveApiKey){if(!b.saveApiKey(key)){showStatus('API Key محفوظ نہیں ہو سکی۔');return;}document.getElementById('apiKey').value='';}else if(key){showStatus('API Key محفوظ کرنے کے لیے نیا Android bridge build درکار ہے۔');return;}loadAccount();showStatus('پروفائل اور API کی معلومات محفوظ ہو گئیں۔ API کنکشن ابھی provider کی تصدیق کا منتظر ہے۔');}
 function clearApiKey(){const b=window.SAFWANKIDS;if(b&&b.clearApiKey)b.clearApiKey();document.getElementById('apiKey').value='';loadAccount();showStatus('محفوظ API Key ہٹا دی گئی۔');}
+function testGeminiConnection(){const b=window.SAFWANKIDS;const s=document.getElementById("geminiTestStatus");if(!b||!b.testGeminiApi){s.textContent="اس APK میں Gemini ٹیسٹ فیچر موجود نہیں؛ نئی APK انسٹال کریں۔";return;}s.textContent="Gemini API سے رابطہ کیا جا رہا ہے…";b.testGeminiApi();}
+function onGeminiTestResult(ok,message){const s=document.getElementById("geminiTestStatus");s.textContent=(ok?"✅ کامیابی: ":"❌ کنکشن ناکام: ")+message;}
 function requestGeneration(){
  const story=document.getElementById('story').value.trim();
  if(!story){showStatus('پہلے اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں۔');return;}
