@@ -30,11 +30,15 @@ video{display:block;width:100%;max-height:65vh;aspect-ratio:16/9;object-fit:cont
 <button class="category" data-category="nazm" onclick="openCategory('nazm')"><span class="emoji">🎵</span><b>Nazms</b><small>بچوں کی نظمیں</small></button>
 <button class="category" data-category="naat" onclick="openCategory('naat')"><span class="emoji">🕌</span><b>Naats</b><small>نعتیں</small></button>
 <button class="category" data-category="moral" onclick="openCategory('moral')"><span class="emoji">🌟</span><b>Moral Drama Stories</b><small>سبق آموز ڈرامائی کہانیاں</small></button>
+
+<button class="category" data-category="urdu-count" onclick="openCounting('urdu')"><span class="emoji">🔢</span><b>اردو گنتی</b><small>۱ سے ۱۰۰ تک</small></button>
+<button class="category" data-category="hindi-count" onclick="openCounting('hindi')"><span class="emoji">🔢</span><b>हिंदी गिनती</b><small>१ से १०० तक</small></button>
+<button class="category" data-category="english-count" onclick="openCounting('english')"><span class="emoji">🔢</span><b>English Counting</b><small>1 to 100</small></button>
 </nav>
 <section aria-live="polite">
 <h2 id="categoryTitle">Long Videos</h2>
 <p class="sub" id="categorySubtitle">مکمل ویڈیوز — ہر ویڈیو براہِ راست چلائیں۔</p>
-<div id="videoList" class="video-grid"></div>
+<div id="countingPanel" hidden><div id="countParts" class="categories"></div><div id="countNumbers" class="video-grid"></div></div><div id="videoList" class="video-grid"></div>
 </section>
 </main>
 <script>
@@ -48,9 +52,38 @@ const CATEGORIES = {
  moral:{title:"Moral Drama Stories",subtitle:"صاف ستھری، دلچسپ اور سبق آموز ڈرامائی کہانیاں۔"}
 };
 let activeCategory="long";
+let activeCounting=null,activePart=0;
+const COUNT_LANGS={urdu:{title:"اردو گنتی",digits:"۰۱۲۳۴۵۶۷۸۹",label:"حصہ"},hindi:{title:"हिंदी गिनती",digits:"०१२३४५६७८९",label:"भाग"},english:{title:"English Counting",digits:"0123456789",label:"Part"}};
+function toLocalDigits(n,lang){return String(n).replace(/[0-9]/g,c=>COUNT_LANGS[lang].digits[Number(c)]);}
+function openCounting(lang){
+ if(!COUNT_LANGS[lang])return;
+ activeCounting=lang;activePart=0;
+ document.querySelectorAll(".category").forEach(b=>b.classList.toggle("active",b.dataset.category===(lang+"-count")));
+ document.getElementById("categoryTitle").textContent=COUNT_LANGS[lang].title;
+ document.getElementById("categorySubtitle").textContent=lang==="urdu"?"۱ سے ۱۰۰ تک، دس دس نمبروں کے دس حصے۔":lang==="hindi"?"१ से १०० तक, दस-दस संख्याओं के दस भाग।":"Numbers 1 to 100 in ten parts of ten.";
+ document.getElementById("videoList").hidden=true;
+ document.getElementById("countingPanel").hidden=false;
+ renderCounting();window.scrollTo(0,0);
+}
+function renderCounting(){
+ const lang=activeCounting;
+ const parts=document.getElementById("countParts");
+ const numbers=document.getElementById("countNumbers");
+ parts.innerHTML=Array.from({length:10},(_,i)=>{
+  const a=i*10+1,b=i*10+10;
+  return '<button class="category '+(i===activePart?'active':'')+'" onclick="selectCountPart('+i+')"><b>'+COUNT_LANGS[lang].label+' '+toLocalDigits(i+1,lang)+'</b><small>'+toLocalDigits(a,lang)+' – '+toLocalDigits(b,lang)+'</small></button>';
+ }).join("");
+ const start=activePart*10+1;
+ numbers.innerHTML=Array.from({length:10},(_,i)=>'<div class="video-card" style="display:flex;align-items:center;justify-content:center;min-height:64px;font-size:25px;font-weight:700">'+toLocalDigits(start+i,lang)+'</div>').join("");
+}
+function selectCountPart(i){if(i<0||i>9)return;activePart=i;renderCounting();}
+
 function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function openCategory(category){
  if(!CATEGORIES[category])return;
+ activeCounting=null;
+ document.getElementById("countingPanel").hidden=true;
+ document.getElementById("videoList").hidden=false;
  activeCategory=category;
  document.querySelectorAll(".category").forEach(button=>button.classList.toggle("active",button.dataset.category===category));
  document.getElementById("categoryTitle").textContent=CATEGORIES[category].title;
