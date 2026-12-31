@@ -8,7 +8,7 @@ SAFWAN KIDS is a video-only Android app. Its five separate collections are:
 4. Naats
 5. Moral Drama Stories — original, family-friendly dramatic stories with a positive lesson.
 
-The home screen contains only these category buttons. Every category displays only its own finished MP4 videos with an in-app player. No story generator, script studio, novels, counting lessons, publishing dashboard, analytics, or unrelated tools.
+The home screen contains five separate video collections plus three separate counting lessons: Urdu Counting, Hindi Counting, and English Counting. Each counting lesson covers 1–100 in ten parts of ten, using the appropriate numeral script. Video collections display only their own finished MP4 videos with an in-app player. No story generator, script studio, novels, analytics, or unrelated tools.
 
 ## Video targets
 The target is at least **1,000 distinct videos per category** (at least 5,000 total). No video may be duplicated or reused across categories. Long Videos and Short Videos must be independently produced works, not crops or shortened versions of each other.
@@ -38,3 +38,10 @@ The repository currently contains **zero MP4 video assets**. The five-category a
 
 ## Build
 Current target app version: **1.5.0**, versionCode **30**.
+
+
+## Counting lessons
+- Urdu Counting: ۱–۱۰۰, in ten parts (۱–۱۰, ۱۱–۲۰, …, ۹۱–۱۰۰).
+- Hindi Counting: १–१००, in ten parts (१–१०, ११–२०, …, ९१–१००).
+- English Counting: 1–100, in ten parts (1–10, 11–20, …, 91–100).
+- The app displays ten selectable part cards and ten numbers in the selected part, with language-specific digits.
