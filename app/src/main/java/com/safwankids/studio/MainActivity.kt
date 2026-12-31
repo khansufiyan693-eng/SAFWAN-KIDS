@@ -219,10 +219,17 @@ class MainActivity : Activity() {
                 val text = if (index == 0) title else scenes[index - 1]
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
+                val dialogueSpeakers = Regex("(?m)^(Hania|Ammar Khan|Safwan|Zaidan):")
+                    .findAll(text).map { it.groupValues[1] }.toList()
                 for (frame in 0 until frames) {
+                    val activeSpeaker = if (dialogueSpeakers.isEmpty()) null else {
+                        val speakerIndex = ((frame.toLong() * dialogueSpeakers.size) / frames.coerceAtLeast(1))
+                            .toInt().coerceIn(0, dialogueSpeakers.lastIndex)
+                        dialogueSpeakers[speakerIndex]
+                    }
                     val canvas = surface.lockCanvas(null)
                     try {
-                        drawStoryFrame(canvas, text, index, frame, total)
+                        drawStoryFrame(canvas, text, index, frame, total, activeSpeaker)
                     } finally {
                         surface.unlockCanvasAndPost(canvas)
                     }
@@ -241,7 +248,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int) {
+    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, activeSpeaker: String?) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 720f, 1280f, p)
@@ -289,10 +296,10 @@ class MainActivity : Activity() {
         }
         scenery.color = Color.argb(45,255,255,255)
         for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, scenery)
-        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame)
-        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3)
-        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6)
-        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9)
+        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame, activeSpeaker == "Hania")
+        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3, activeSpeaker == "Ammar Khan")
+        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6, activeSpeaker == "Safwan")
+        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9, activeSpeaker == "Zaidan")
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
@@ -311,7 +318,7 @@ class MainActivity : Activity() {
         c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
     }
 
-    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int) {
+    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val bob = if (frame % 30 < 15) 0f else 7f
         p.color = Color.rgb(255,220,185)
@@ -324,8 +331,17 @@ class MainActivity : Activity() {
         p.color = Color.rgb(35,35,45)
         c.drawCircle(x - 16f, y - 60f + bob, 3f, p)
         c.drawCircle(x + 16f, y - 60f + bob, 3f, p)
-        p.color = Color.rgb(235,105,120)
-        c.drawArc(x - 13f, y - 47f + bob, x + 13f, y - 27f + bob, 0f, 180f, false, p)
+        p.color = Color.rgb(105,45,48)
+        if (speaking && frame % 12 < 7) {
+            c.drawOval(x - 10f, y - 47f + bob, x + 10f, y - 25f + bob, p)
+            p.color = Color.rgb(245,125,139)
+            c.drawOval(x - 6f, y - 31f + bob, x + 6f, y - 26f + bob, p)
+        } else {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 4f
+            c.drawArc(x - 13f, y - 48f + bob, x + 13f, y - 29f + bob, 15f, 150f, false, p)
+            p.style = Paint.Style.FILL
+        }
         p.color = shirt
         c.drawRoundRect(x - 43f, y + bob, x + 43f, y + 125f + bob, 28f, 28f, p)
         p.color = Color.rgb(255,220,185)
