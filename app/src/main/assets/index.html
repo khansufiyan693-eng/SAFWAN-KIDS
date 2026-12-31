@@ -33,28 +33,7 @@
 const $=id=>document.getElementById(id);let saved=JSON.parse(localStorage.getItem('sk_saved')||'[]'),uploads=JSON.parse(localStorage.getItem('sk_uploads')||'[]'),novels=JSON.parse(localStorage.getItem('sk_novels')||'[]');saved.forEach((s,i)=>{if(!s.id)s.id='legacy_'+i+'_'+Date.now();});
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));if(id==='library'){renderSaved();renderUploadScriptOptions();}if(id==='uploadsPage'){renderUploads();renderUploadScriptOptions();}if(id==='novel'){renderNovelList();renderNovelDetails();}window.scrollTo(0,0)}
 function preset(cat){show('scripts');$('topic').value=cat+' کی ایک نئی بچوں کی کہانی'}
-function makeStory(){
- const lang=currentAppLanguage(),topic=$('topic').value.trim()||({en:'Friendship and helping others',hi:'दोस्ती और मदद',ur:'دوستی اور مدد'}[lang]);
- const kind=$('kind').value,cat=$('category').value,title=topic+' | SAFWAN KIDS';
- const long=kind==='Long Video';
- const stories={
- en: long
- ? ['Hania, Ammar Khan, Safwan and Zaidan visit a beautiful place.','They notice a problem and listen carefully to everyone.','Each child shares an idea. They work as a team and make a simple plan.','They follow the plan safely and solve the problem together.','Everyone learns that '+topic.toLowerCase()+' can make our world better.']
- : ['Hania, Ammar Khan, Safwan and Zaidan have a small challenge.','They help each other and find a smart solution.','The lesson is simple: '+topic+'. Like and Subscribe to SAFWAN KIDS!'],
- hi: long
- ? ['हानिया, अम्मार खान, सफवान और ज़ैदान एक सुंदर जगह पर जाते हैं।','उन्हें एक समस्या दिखती है और वे सबकी बात ध्यान से सुनते हैं।','हर बच्चा अपना सुझाव देता है। वे मिलकर एक आसान योजना बनाते हैं।','वे सुरक्षित तरीके से योजना पर काम करते हैं और समस्या हल करते हैं।','सब सीखते हैं कि '+topic+' हमारी दुनिया को बेहतर बना सकता है।']
- : ['हानिया, अम्मार खान, सफवान और ज़ैदान के सामने एक छोटी चुनौती आती है।','वे एक-दूसरे की मदद करते हैं और समझदारी से हल निकालते हैं।','सीख: '+topic+'। कहानी पसंद आई तो Like और Subscribe करें!'],
- ur: long
- ? ['ہانیہ، عمار خان، سفوان اور زیدان ایک خوبصورت جگہ پر جاتے ہیں۔','انہیں ایک مسئلہ نظر آتا ہے اور وہ سب کی بات غور سے سنتے ہیں۔','ہر بچہ اپنی تجویز دیتا ہے۔ سب مل کر ایک آسان منصوبہ بناتے ہیں۔','وہ محفوظ طریقے سے منصوبے پر عمل کرتے ہیں اور مسئلہ حل کر لیتے ہیں۔','سب سیکھتے ہیں کہ '+topic+' ہماری دنیا کو بہتر بنا سکتا ہے۔']
- : ['ہانیہ، عمار خان، سفوان اور زیدان کے سامنے ایک چھوٹا سا چیلنج آتا ہے۔','وہ ایک دوسرے کی مدد کرتے ہیں اور سمجھداری سے حل نکالتے ہیں۔','سبق: '+topic+'۔ کہانی پسند آئی تو Like اور Subscribe کریں!']
- };
- const labels={en:{scene:'Scene',lesson:'Lesson',end:'Ending',save:'Save',copy:'Copy',voice:'🔊 Play Voice',video:'🎞 Create MP4 Video'},hi:{scene:'सीन',lesson:'सीख',end:'अंत',save:'सेव करें',copy:'कॉपी करें',voice:'🔊 आवाज़ सुनें',video:'🎞 MP4 वीडियो बनाएं'},ur:{scene:'منظر',lesson:'سبق',end:'اختتام',save:'محفوظ کریں',copy:'کاپی کریں',voice:'🔊 آواز سنیں',video:'🎞 MP4 ویڈیو بنائیں'}}[lang];
- const parts=stories[lang]||stories.en;
- const text=parts.map((line,i)=>(i<parts.length-1?labels.scene+' '+(i+1)+': ':'')+line).join('\n\n');
- const obj={title,kind,cat,text,date:new Date().toLocaleString(),language:lang};
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">'+labels.save+'</button><button class="btn alt" onclick="copyText()">'+labels.copy+'</button><button class="btn alt" onclick="speakStory()">'+labels.voice+'</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">'+labels.video+'</button><span id="videoStatus" class="muted"></span></div></div>';
- window.currentStory=obj;
-}
+function makeStory(){generateAIStory();}
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveCurrent(){if(!window.currentStory)return;saved.unshift(window.currentStory);localStorage.setItem('sk_saved',JSON.stringify(saved));alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ محفوظ ہوگیا'})[currentAppLanguage()])}
 function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
