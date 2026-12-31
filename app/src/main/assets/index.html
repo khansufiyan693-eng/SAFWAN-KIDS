@@ -21,11 +21,11 @@ button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15
 .countparts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.countparts button{padding:12px;border-radius:12px;background:#182344;border:1px solid var(--line);color:white}
 </style></head>
 <body>
-<header><h1>🌈 SAFWAN KIDS</h1><p>اپنی کہانی یا اسکرپٹ سے ویڈیو بنائیں</p></header>
+<header><div class="row"><h1>🌈 SAFWAN KIDS</h1><button class="secondary" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'})">👤 Account</button></div><p>اپنی کہانی یا اسکرپٹ سے ویڈیو بنائیں</p></header>
 <main>
 <section class="panel" id="creator">
 <h2>🎬 اپنی کہانی سے ویڈیو بنائیں</h2>
-<p class="hint">کہانی، مکمل اسکرپٹ، دکان یا مکان کا اشتہار، پروڈکٹ یا کسی بھی موضوع کا عنوان لکھیں۔ AI مواد سمجھ کر مناسب ویڈیو فارمیٹ منتخب کرے گا۔</p>
+<p class="hint">کہانی، مکمل اسکرپٹ، دکان یا مکان کا اشتہار، پروڈکٹ یا کسی بھی موضوع کا عنوان لکھیں۔ Auto واضح Long/Short ہدایت اور متن کی طوالت کے بنیادی اصولوں سے انتخاب کرے گا۔</p>
 <div class="hint">اسکرپٹ کی زبان منتخب کریں</div>
 <div class="types"><button class="type active" data-lang="urdu" onclick="setLanguage('urdu')">اردو</button><button class="type" data-lang="english" onclick="setLanguage('english')">English</button><button class="type" data-lang="hindi" onclick="setLanguage('hindi')">हिंदी</button></div>
 <textarea id="story" placeholder="اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں..."></textarea>
@@ -40,7 +40,7 @@ button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15
 <button class="type" data-type="long" onclick="setType('long')">🎬 Long Video</button>
 <button class="type" data-type="short" onclick="setType('short')">⚡ Short Video</button>
 </div>
-<p class="hint">اگر آپ اسکرپٹ میں Long یا Short لکھیں گے تو اسے ترجیح دی جائے گی۔ خودکار انتخاب میں AI مواد کے مطابق فیصلہ کرے گا۔</p>
+<p class="hint">اگر آپ اسکرپٹ میں Long یا Short لکھیں گے تو اسے ترجیح دی جائے گی۔ Auto انتخاب فی الحال بنیادی متن کے اصول استعمال کرتا ہے؛ AI سمجھ بوجھ والا انتخاب API کنکشن کے بعد فعال ہوگا۔</p>
 <button class="primary" onclick="requestGeneration()">✨ ویڈیو بنائیں — 3 الگ آئیڈیاز</button>
 <div class="status" id="status" role="status"></div>
 </section>
@@ -91,7 +91,8 @@ function requestGeneration(){
  const story=document.getElementById('story').value.trim();
  if(!story){showStatus('پہلے اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں۔');return;}
  const explicitShort=/\b(short|shorts|شارٹ)\b/i.test(story),explicitLong=/\b(long|long video|لانگ)\b/i.test(story);
- const type=explicitShort?'short':explicitLong?'long':selectedType==='auto'?'long':selectedType;
+ const words=story.split(/\s+/).filter(Boolean).length;
+ const type=explicitShort?'short':explicitLong?'long':selectedType==='auto'?(words<=35?'short':'long'):selectedType;
  showStatus('درخواست: '+(type==='long'?'Long Video':'Short Video')+'، زبان: '+({urdu:'اردو',english:'English',hindi:'हिंदी'}[scriptLanguage])+'، انداز: '+(visualStyle==='3d'?'3D Animation':'Realistic Video')+(photoUrl?'، تصویر منتخب ہے۔':'، متن سے ویڈیو')+'۔ اصل AI ویڈیو انجن ابھی منسلک نہیں، اس لیے ابھی مکمل ویڈیو تیار نہیں ہوئی۔');
 }
 function showLibrary(type,button){libraryType=type;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===button));renderLibrary();}
