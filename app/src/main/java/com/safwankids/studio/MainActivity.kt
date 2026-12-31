@@ -85,7 +85,7 @@ class MainActivity : Activity() {
                     if (apiKey.isNullOrBlank()) {
                         message = "پہلے Account میں اپنی Gemini API Key محفوظ کریں۔"
                     } else {
-                        connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent").openConnection() as HttpURLConnection).apply {
+                        connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
                             connectTimeout = 15000
                             readTimeout = 20000
