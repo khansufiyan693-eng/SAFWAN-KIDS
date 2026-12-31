@@ -240,8 +240,49 @@ class MainActivity : Activity() {
         p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 720f, 1280f, p)
         p.shader = null
-        p.color = Color.argb(45,255,255,255)
-        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, p)
+        // Fully on-device animated scenery: no hosted video API or generation credits.
+        val scenery = Paint(Paint.ANTI_ALIAS_FLAG)
+        scenery.color = Color.rgb(255, 224, 142)
+        c.drawCircle(590f, 145f, 58f, scenery)
+        scenery.color = Color.rgb(115, 194, 151)
+        c.drawOval(-100f, 690f, 360f, 1010f, scenery)
+        scenery.color = Color.rgb(76, 163, 126)
+        c.drawOval(300f, 650f, 850f, 1030f, scenery)
+        scenery.color = Color.rgb(54, 137, 104)
+        c.drawRect(0f, 930f, 720f, 1280f, scenery)
+        // A different landmark for each story scene.
+        when (scene % 4) {
+            0 -> {
+                scenery.color = Color.rgb(105, 75, 54)
+                c.drawRect(95f, 590f, 125f, 970f, scenery)
+                scenery.color = Color.rgb(46, 142, 91)
+                c.drawCircle(110f, 565f, 105f, scenery)
+                c.drawCircle(175f, 620f, 75f, scenery)
+            }
+            1 -> {
+                scenery.color = Color.rgb(255, 202, 117)
+                c.drawRect(500f, 650f, 665f, 930f, scenery)
+                val roof = android.graphics.Path().apply { moveTo(475f, 655f); lineTo(582f, 535f); lineTo(690f, 655f); close() }
+                scenery.color = Color.rgb(188, 91, 92)
+                c.drawPath(roof, scenery)
+                scenery.color = Color.rgb(91, 63, 79)
+                c.drawRect(560f, 790f, 610f, 930f, scenery)
+            }
+            2 -> {
+                scenery.color = Color.rgb(80, 180, 220)
+                c.drawRect(0f, 880f, 720f, 1015f, scenery)
+                scenery.color = Color.rgb(188, 232, 241)
+                for (wave in 0..5) c.drawLine(40f + wave * 120f, 915f, 115f + wave * 120f, 915f, scenery)
+            }
+            else -> {
+                scenery.color = Color.rgb(242, 187, 114)
+                c.drawOval(465f, 790f, 690f, 975f, scenery)
+                scenery.color = Color.rgb(95, 157, 93)
+                c.drawCircle(575f, 740f, 75f, scenery)
+            }
+        }
+        scenery.color = Color.argb(45,255,255,255)
+        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, scenery)
         drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame)
         drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3)
         drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6)
