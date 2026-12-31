@@ -275,16 +275,23 @@ function createStoryVideo(){
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
 window.onTtsError=function(message){const el=$('aiStatus');if(el)el.textContent=message||'The selected Urdu/Hindi voice is not installed. Install the matching Android text-to-speech voice in Android settings and try again.';};
-window.onVideoReady=function(uri){
- const safe=String(uri).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+window.onVideoReady=function(result){
+ let videoData={};
+ try{videoData=typeof result==='string'?JSON.parse(result):result||{};}catch(e){videoData={playbackUri:String(result||'')};}
+ const safe=String(videoData.playbackUri||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
  const player=(maxHeight)=>'<video controls playsinline preload="auto" style="display:block;width:100%;max-height:'+maxHeight+';margin:10px 0;border-radius:14px;background:#000" src="'+safe+'" onloadedmetadata="this.dataset.ready=\'1\'" onerror="this.insertAdjacentHTML(\'afterend\',\'<p class=\\\'notice\\\'>Video file is saved, but this player could not open it. Open it from Gallery → Movies → SAFWAN KIDS.</p>\')"></video>';
+ window.lastCreatedVideo=videoData;
  if(window.storyPreviewBusy&&window.storyPreviewCurrent>=0&&window.storyPreviewCurrent<window.storyPreviewQueue.length){
   const item=window.storyPreviewQueue[window.storyPreviewCurrent],slot=$('storyPreview'+item.index);
   if(slot)slot.innerHTML=player('42vh')+'<span class="muted">Preview saved to Gallery ✓</span>';
   createNextStoryPreview();return;
  }
- const el=$('videoStatus');if(el){el.style.display='block';el.innerHTML='Video saved to Gallery ✓'+player('65vh');}
+ const el=$('videoStatus');if(el){el.style.display='block';el.innerHTML='Video saved to Gallery ✓'+player('65vh')+'<div class="row"><button class="btn" onclick="downloadCreatedVideo()">⬇ Download</button><button class="btn alt" onclick="shareCreatedVideo()">↗ Share</button></div><span id="videoActionStatus" class="muted"></span>';}
 };
+function downloadCreatedVideo(){if(window.AndroidTTS&&AndroidTTS.downloadLastVideo)AndroidTTS.downloadLastVideo();else if($('videoActionStatus'))$('videoActionStatus').textContent='Download is available in the Android app.';}
+function shareCreatedVideo(){if(window.AndroidTTS&&AndroidTTS.shareLastVideo)AndroidTTS.shareLastVideo();else if($('videoActionStatus'))$('videoActionStatus').textContent='Share is available in the Android app.';}
+window.onVideoDownloadResult=function(message){const e=$('videoActionStatus');if(e)e.textContent=message||'Video saved.';};
+window.onVideoActionError=function(message){const e=$('videoActionStatus');if(e)e.textContent=message||'Video action failed.';};
 window.onVideoError=function(message){
  if(window.storyPreviewBusy&&window.storyPreviewCurrent>=0&&window.storyPreviewCurrent<window.storyPreviewQueue.length){
   const item=window.storyPreviewQueue[window.storyPreviewCurrent],slot=$('storyPreview'+item.index);
