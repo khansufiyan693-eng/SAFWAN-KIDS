@@ -26,7 +26,15 @@ button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15
 <section class="panel" id="creator">
 <h2>🎬 اپنی کہانی سے ویڈیو بنائیں</h2>
 <p class="hint">کہانی، مکمل اسکرپٹ، دکان یا مکان کا اشتہار، پروڈکٹ یا کسی بھی موضوع کا عنوان لکھیں۔ AI مواد سمجھ کر مناسب ویڈیو فارمیٹ منتخب کرے گا۔</p>
-<textarea id="story" placeholder="یہاں اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں..."></textarea>
+<div class="hint">اسکرپٹ کی زبان منتخب کریں</div>
+<div class="types"><button class="type active" data-lang="urdu" onclick="setLanguage('urdu')">اردو</button><button class="type" data-lang="english" onclick="setLanguage('english')">English</button><button class="type" data-lang="hindi" onclick="setLanguage('hindi')">हिंदी</button></div>
+<textarea id="story" placeholder="اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں..."></textarea>
+<div class="hint" style="margin-top:14px">تصویر سے ویڈیو بنائیں (اختیاری)</div>
+<label class="secondary" for="sourcePhoto" style="display:block;text-align:center;padding:14px">📷 فون سے تصویر منتخب کریں</label>
+<input id="sourcePhoto" type="file" accept="image/*" hidden onchange="previewPhoto(event)">
+<div id="photoPreview" class="hidden" style="margin-top:10px"><img id="photoThumb" alt="منتخب تصویر" style="width:100%;max-height:240px;object-fit:contain;border-radius:12px;background:#10142b"><button class="secondary" onclick="clearPhoto()" style="margin-top:8px">تصویر ہٹائیں</button></div>
+<div class="hint" style="margin-top:14px">ویڈیو کا انداز منتخب کریں</div>
+<div class="types"><button class="type active" data-style="3d" onclick="setStyle('3d')">✨ 3D Animation</button><button class="type" data-style="realistic" onclick="setStyle('realistic')">🎥 Realistic Video</button></div>
 <div class="types" role="group" aria-label="ویڈیو کی لمبائی">
 <button class="type active" data-type="auto" onclick="setType('auto')">✨ خودکار انتخاب</button>
 <button class="type" data-type="long" onclick="setType('long')">🎬 Long Video</button>
@@ -49,7 +57,11 @@ button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15
 </main>
 <script>
 const STORE='safwan_kids_video_options_v1';
-let selectedType='auto',libraryType='long',countLang='urdu',countPart=0;
+let selectedType='auto',libraryType='long',countLang='urdu',countPart=0,scriptLanguage='urdu',visualStyle='3d',photoUrl=null;
+function setLanguage(lang){scriptLanguage=lang;document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));}
+function setStyle(style){visualStyle=style;document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('active',b.dataset.style===style));}
+function previewPhoto(event){const file=event.target.files&&event.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){showStatus('براہِ کرم تصویر منتخب کریں۔');return;}if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(file);document.getElementById('photoThumb').src=photoUrl;document.getElementById('photoPreview').classList.remove('hidden');}
+function clearPhoto(){if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;document.getElementById('sourcePhoto').value='';document.getElementById('photoThumb').removeAttribute('src');document.getElementById('photoPreview').classList.add('hidden');}
 function setType(t){selectedType=t;document.querySelectorAll('.type[data-type]').forEach(b=>b.classList.toggle('active',b.dataset.type===t));}
 function readOptions(){try{const v=JSON.parse(localStorage.getItem(STORE)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
 function saveOptions(v){try{localStorage.setItem(STORE,JSON.stringify(v));}catch(e){showStatus('فون کی اسٹوریج میں جگہ دستیاب نہیں۔ پرانے غیر ضروری ڈیٹا کو صاف کیے بغیر نیا آپشن محفوظ نہیں ہو سکا۔');}}
@@ -59,7 +71,7 @@ function requestGeneration(){
  if(!story){showStatus('پہلے اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں۔');return;}
  const explicitShort=/\b(short|shorts|شارٹ)\b/i.test(story),explicitLong=/\b(long|long video|لانگ)\b/i.test(story);
  const type=explicitShort?'short':explicitLong?'long':selectedType==='auto'?'long':selectedType;
- showStatus('آپ کی درخواست '+(type==='long'?'Long Video':'Short Video')+' کے طور پر نوٹ ہوگئی ہے۔ تین مختلف آپشنز بنانے کے لیے اصل AI ویڈیو جنریشن سروس ابھی ایپ سے منسلک نہیں ہے؛ اس لیے کوئی فرضی ویڈیو یا جعلی نتیجہ نہیں دکھایا گیا۔ مفت انجن منسلک ہونے کے بعد تینوں مکمل ویڈیوز یہاں محفوظ رہیں گی۔');
+ showStatus('درخواست: '+(type==='long'?'Long Video':'Short Video')+'، زبان: '+({urdu:'اردو',english:'English',hindi:'हिंदी'}[scriptLanguage])+'، انداز: '+(visualStyle==='3d'?'3D Animation':'Realistic Video')+(photoUrl?'، تصویر منتخب ہے۔':'، متن سے ویڈیو')+'۔ اصل AI ویڈیو انجن ابھی منسلک نہیں، اس لیے ابھی مکمل ویڈیو تیار نہیں ہوئی۔');
 }
 function showLibrary(type,button){libraryType=type;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===button));renderLibrary();}
 function renderLibrary(){
