@@ -163,7 +163,7 @@ window.onGeminiStory=function(text){
  const title=($('topic').value.trim()||'SAFWAN KIDS Story')+' | SAFWAN KIDS';
  const obj={title,kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:currentAppLanguage(),source:'Gemini AI'};
  window.currentStory=obj;
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 MP4 ویڈیو بنائیں</button></div></div>';
+ $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><select id="videoLength" class="field" aria-label="ویڈیو کی لمبائی"><option value="180">3 منٹ کی ویڈیو</option><option value="600">10 منٹ کی ویڈیو</option></select><button class="btn" onclick="createStoryVideo()">🎞 MP4 ویڈیو بنائیں</button></div></div>';
  $('aiStatus').textContent='AI اسکرپٹ تیار ہوگیا ✓';
 };
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='قسط بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
@@ -174,7 +174,7 @@ function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
  if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
  $('videoStatus').textContent='Preparing video…';
- window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text);
+ const length=parseInt(($('videoLength')||{}).value||'180',10);\n window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text,length);
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
 window.onVideoReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');};
