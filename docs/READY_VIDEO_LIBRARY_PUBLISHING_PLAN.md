@@ -56,3 +56,6 @@ The current app already has local scripts, an upload history record, video rende
 - Shorts are a later, separate production phase. A Short must not be a clipped, cropped, summarized, sped-up or shortened version of any Long Video. It must have its own original premise, hook, scene sequence, dialogue, visual rhythm, framing and ending.
 - Current app UI now expresses this order and the three long-video collections. The target is a production goal, not a claim that 1,000 finished video files exist. Only validated MP4 assets count as finished videos.
 - HD realistic-feeling 3D remains a quality target. Do not describe the existing procedural low-poly renderer as photorealistic or professionally rigged; verify real rendered samples before claiming that quality has been achieved.
+
+
+- Next application package version is prepared as SAFWAN KIDS 1.4.15 (versionCode 29); a signed release still requires the configured signing secrets and successful release job.
