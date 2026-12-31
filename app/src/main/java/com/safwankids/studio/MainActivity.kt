@@ -175,7 +175,7 @@ class MainActivity : Activity() {
             thread(name = "SafwanVideoRender") {
                 try {
                     val safeTitle = title.ifBlank { "SAFWAN KIDS Story" }.take(90)
-                    val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(12)
+                    val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(30)
                     if (scenes.isEmpty()) throw IllegalArgumentException("Create a script first.")
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
