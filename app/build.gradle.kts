@@ -16,7 +16,7 @@ android {
         minSdk = 23
         targetSdk = 35
         versionCode = 28
-        versionName = "1.4.13"
+        versionName = "1.4.14"
     }
     signingConfigs {
         if (!releaseStoreFile.isNullOrBlank() &&
