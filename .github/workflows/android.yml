@@ -2,7 +2,7 @@ name: Build and release SAFWAN KIDS
 
 on:
   push:
-    branches: [ main, 'feature/publishing-connectors-foundation' ]
+    branches: [ main, 'feature/publishing-connectors-foundation', 'feature/ready-video-library-publishing' ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
@@ -105,7 +105,7 @@ jobs:
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.4.14' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.4.15' }}
           target_commitish: ${{ github.sha }}
           files: app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true

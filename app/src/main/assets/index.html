@@ -1,311 +1,113 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#10142b"><title>SAFWAN KIDS</title>
+<html lang="ur">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10142b"><title>SAFWAN KIDS</title>
 <style>
-:root{--bg:#10142b;--panel:#1b2141;--muted:#aab2d2;--pink:#ff77b7;--cyan:#65e5e1;--yellow:#ffd77e;--line:#ffffff18}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#33386b 0,transparent 38%),var(--bg);color:#fff;font-family:system-ui,'Noto Naskh Arabic',sans-serif}header{padding:22px 18px 12px;position:sticky;top:0;background:#10142bee;backdrop-filter:blur(12px);z-index:3}h1{margin:0;font-size:26px}header small{color:var(--muted)}.headrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.langpick{width:auto;max-width:118px;margin:0;background:#242b50;border:1px solid #59628b;color:#fff;border-radius:12px;padding:9px 7px;font-size:13px}main{padding:10px 16px 90px}.hero{background:linear-gradient(130deg,#7b4de2,#e75caa);border-radius:24px;padding:20px;margin:8px 0 18px}.hero h2{margin:0 0 6px;font-size:22px}.hero p{margin:0 0 14px;color:#fff}.btn{border:0;border-radius:14px;padding:12px 15px;background:var(--cyan);color:#111936;font-weight:800;font-size:14px}.btn.alt{background:#30395f;color:white}.section-title{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 10px}.section-title h3{margin:0;font-size:18px}.muted{color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.tile{background:var(--panel);border:1px solid #ffffff12;border-radius:19px;padding:15px;min-height:112px;text-align:start}.emoji{font-size:27px}.tile b{display:block;margin-top:7px}.tile span{font-size:12px;color:var(--muted)}.panel{background:linear-gradient(145deg,#202b52,#151d3b);border:1px solid var(--line);border-radius:20px;padding:17px;margin:12px 0;box-shadow:0 8px 22px #050a1d30}.field{width:100%;background:#10162f;border:1px solid #424b76;color:white;border-radius:12px;padding:12px;margin:6px 0 12px;font:inherit}textarea.field{min-height:110px;resize:vertical}.tabs{position:fixed;bottom:0;left:0;right:0;background:#151a35f5;display:flex;justify-content:space-around;padding:10px 4px calc(10px + env(safe-area-inset-bottom));z-index:5;border-top:1px solid #ffffff16}.tabs button{background:none;border:0;color:#c6cbe1;font-size:11px;display:grid;gap:4px;justify-items:center}.tabs button.active{color:var(--pink)}.page{display:none}.page.active{display:block}.chip{display:inline-block;background:#343d67;color:#dbe2ff;padding:6px 10px;border-radius:30px;font-size:12px;margin:3px}.story{background:linear-gradient(145deg,#222e57,#192343);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}.story h4{margin:0 0 6px}.story p{color:#dce1f7;white-space:pre-wrap;font-size:13px}.notice{font-size:12px;color:#f7d68a;line-height:1.5}.row{display:flex;gap:8px;flex-wrap:wrap}.hidden{display:none!important}
-</style></head><body>
-<header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div><span class="langpick" aria-label="App language">English</span></div></header>
+:root{color-scheme:dark;--bg:#10142b;--panel:#20294d;--muted:#aeb8d8;--pink:#ff83bd;--line:#ffffff24}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#343b70 0,transparent 38%),var(--bg);color:#fff;font-family:system-ui,"Noto Naskh Arabic",sans-serif}
+header{padding:20px 17px 13px;position:sticky;top:0;background:#10142bf2;backdrop-filter:blur(12px);z-index:3}h1{font-size:24px;margin:0}header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+main{padding:14px 15px 34px;max-width:760px;margin:auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px}
+h2{font-size:19px;margin:4px 0 10px}.hint{font-size:12px;color:var(--muted);line-height:1.6;margin:5px 0 12px}
+textarea{display:block;width:100%;min-height:160px;resize:vertical;border:1px solid #8290bc66;border-radius:14px;background:#111a37;color:#fff;padding:13px;font:15px/1.7 system-ui,"Noto Naskh Arabic",sans-serif;outline:none}
+textarea:focus{border-color:var(--pink)}.types{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.type{border:1px solid var(--line);border-radius:13px;padding:12px;background:#182344;color:#fff;font-weight:700}.type.active{border:2px solid var(--pink);background:#47315f}
+button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15px;background:linear-gradient(100deg,#d95fa7,#8468e9);color:#fff;font-weight:800;font-size:16px}
+.secondary{border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:#182344;color:#fff}
+.status{display:none;margin-top:12px;border-radius:12px;padding:12px;background:#111a37;color:#e9d8ff;font-size:13px;line-height:1.6}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}.tab{padding:13px;border-radius:13px;background:#20294d;border:1px solid var(--line);color:#fff;font-weight:700}.tab.active{border:2px solid var(--pink)}
+.cards{display:grid;gap:12px}.video-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:12px}.video-card video{width:100%;aspect-ratio:16/9;background:#05070e;border-radius:10px}.empty{border:1px dashed #7380ad;border-radius:15px;padding:20px;text-align:center;color:#d4dbf1;font-size:13px;line-height:1.7}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}
+.countparts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.countparts button{padding:12px;border-radius:12px;background:#182344;border:1px solid var(--line);color:white}
+</style></head>
+<body>
+<header><div class="row"><h1>🌈 SAFWAN KIDS</h1><button class="secondary" onclick="document.getElementById('account').scrollIntoView({behavior:'smooth'})">👤 Account</button></div><p>اپنی کہانی یا اسکرپٹ سے ویڈیو بنائیں</p></header>
 <main>
-<section id="home" class="page active">
-<div class="hero"><h2>Create a New Story Today! ✨</h2><p>Start a new adventure with Hania, Ammar Khan, Safwan and Zaidan.</p><button class="btn" onclick="show('scripts')">Create Story</button></div>
-<div class="section-title"><h3>Your World</h3><span class="muted">SAFWAN KIDS STUDIO</span></div>
-<div class="grid">
-<div class="tile" onclick="preset('Islamic')"><div class="emoji">🕌</div><b>Islamic Stories</b><span>Good habits and values</span></div>
-<div class="tile" onclick="preset('Learning')"><div class="emoji">📚</div><b>Learn & Explore</b><span>Letters, numbers and science</span></div>
-<div class="tile" onclick="preset('Adventure')"><div class="emoji">🚀</div><b>Adventure</b><span>Friendship and adventures</span></div>
-<div class="tile" onclick="preset('Bedtime')"><div class="emoji">🌙</div><b>Bedtime Stories</b><span>Calming stories</span></div>
-<div class="tile" onclick="show('trends')"><div class="emoji">🔥</div><b>Trends & Ideas</b><span>New video topics</span></div>
-<div class="tile" onclick="show('channel')"><div class="emoji">📈</div><b>Channel Growth</b><span>Publishing and performance</span></div><div class="tile" onclick="show('novel')"><div class="emoji">📖</div><b>Novel Stories</b><span>Serialized suspense and mystery</span></div><div class="tile" onclick="show('uploadsPage')"><div class="emoji">☁️</div><b>Uploaded</b><span>A separate record of completed videos</span></div>
+<section class="panel" id="creator">
+<h2>🎬 اپنی کہانی سے ویڈیو بنائیں</h2>
+<p class="hint">کہانی، مکمل اسکرپٹ، دکان یا مکان کا اشتہار، پروڈکٹ یا کسی بھی موضوع کا عنوان لکھیں۔ Auto واضح Long/Short ہدایت اور متن کی طوالت کے بنیادی اصولوں سے انتخاب کرے گا۔</p>
+<div class="hint">اسکرپٹ کی زبان منتخب کریں</div>
+<div class="types"><button class="type active" data-lang="urdu" onclick="setLanguage('urdu')">اردو</button><button class="type" data-lang="english" onclick="setLanguage('english')">English</button><button class="type" data-lang="hindi" onclick="setLanguage('hindi')">हिंदी</button></div>
+<textarea id="story" placeholder="اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں..."></textarea>
+<div class="hint" style="margin-top:14px">تصویر سے ویڈیو بنائیں (اختیاری)</div>
+<label class="secondary" for="sourcePhoto" style="display:block;text-align:center;padding:14px">📷 فون سے تصویر منتخب کریں</label>
+<input id="sourcePhoto" type="file" accept="image/*" hidden onchange="previewPhoto(event)">
+<div id="photoPreview" class="hidden" style="margin-top:10px"><img id="photoThumb" alt="منتخب تصویر" style="width:100%;max-height:240px;object-fit:contain;border-radius:12px;background:#10142b"><button class="secondary" onclick="clearPhoto()" style="margin-top:8px">تصویر ہٹائیں</button></div>
+<div class="hint" style="margin-top:14px">ویڈیو کا انداز منتخب کریں</div>
+<div class="types"><button class="type active" data-style="3d" onclick="setStyle('3d')">✨ 3D Animation</button><button class="type" data-style="realistic" onclick="setStyle('realistic')">🎥 Realistic Video</button></div>
+<div class="types" role="group" aria-label="ویڈیو کی لمبائی">
+<button class="type active" data-type="auto" onclick="setType('auto')">✨ خودکار انتخاب</button>
+<button class="type" data-type="long" onclick="setType('long')">🎬 Long Video</button>
+<button class="type" data-type="short" onclick="setType('short')">⚡ Short Video</button>
 </div>
-<div class="section-title"><h3>Main Characters</h3></div><div class="row"><span class="chip">🌸 Hania</span><span class="chip">🧒 Ammar Khan</span><span class="chip">👶 Safwan</span><span class="chip">🧒 Zaidan</span></div>
+<p class="hint">اگر آپ اسکرپٹ میں Long یا Short لکھیں گے تو اسے ترجیح دی جائے گی۔ Auto انتخاب فی الحال بنیادی متن کے اصول استعمال کرتا ہے؛ AI سمجھ بوجھ والا انتخاب API کنکشن کے بعد فعال ہوگا۔</p>
+<button class="primary" onclick="requestGeneration()">✨ ویڈیو بنائیں — 3 الگ آئیڈیاز</button>
+<div class="status" id="status" role="status"></div>
 </section>
-<section id="scripts" class="page"><div class="section-title"><h3>🎬 Script Studio</h3></div>
-<div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><b>🔒 Strict AI Mode</b><span class="chip">ALWAYS ON</span></div><p class="muted">User Command First: topic, category, language/script, characters, format and duration are locked. If the request cannot be followed, AI must report the limitation instead of silently changing it.</p></div><div class="panel"><label>Video Type</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>Content Format</label><select id="contentFormat" class="field"><option value="Islamic cartoon story">Islamic Cartoon Story</option><option value="School bus journey nasheed">School Bus Journey Nasheed</option><option value="Daily duas and good manners">Daily Duas & Good Manners</option><option value="Islamic nursery rhyme">Islamic Nursery Rhymes</option><option value="School adventure cartoon">School Adventure Cartoon</option></select><label>Story Language</label><select id="storyLanguage" class="field" onchange="setStoryLanguage(this.value)"><option value="ur">Urdu</option><option value="hi">Hindi</option></select><label>Story Topic</label><input id="topic" class="field" placeholder="e.g. The power of honesty"><label>Category</label><select id="category" class="field"><option>Adventure</option><option>Islamic</option><option>Learning</option><option>Bedtime</option></select><label>Characters</label><div class="row"><span class="chip">Hania</span><span class="chip">Ammar Khan</span><span class="chip">Safwan</span><span class="chip">Zaidan</span></div><div class="row"><button class="btn" onclick="makeStory()">Template Script</button><button class="btn alt" onclick="generateAIStory()">✨ AI Create Story</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">Create a procedural low-poly 3D cartoon MP4 and save it to your Gallery. Current export: 720p HD at 15 FPS. Voice uses Android system text-to-speech, not recorded child voices; accurate lip-sync and professional realistic 3D character animation are not yet available.</div></section>
-<section id="novel" class="page">
-<div class="hero"><h2>📖 Novel Studio</h2><p>Every episode brings a new secret, an emotional twist, and a cliffhanger that keeps you asking: what happens next?</p></div>
-<div class="panel"><label>Novel Title</label><input id="novelTitle" class="field" placeholder="e.g. The Last Door"><label>Story Genre</label><select id="novelGenre" class="field"><option>Suspense Mystery</option><option>Family Drama</option><option>Adventure Thriller</option><option>Social Mystery</option><option>Fantasy</option></select><label>Story Premise</label><textarea id="novelPremise" class="field" placeholder="An old letter, a missing person, or a hidden secret…"></textarea><button class="btn" onclick="startNovel()">Create Novel</button></div>
-<div class="panel"><label>Select a Saved Novel</label><select id="novelSelect" class="field" onchange="selectNovel(this.value)"></select><div id="novelDetails" class="muted"></div><div class="row"><button class="btn" onclick="generateNovelPart()">✨ Write Next Episode</button><button class="btn alt" onclick="speakNovelPart()">🔊 Play Voice</button></div><span id="novelStatus" class="muted"></span></div><div id="novelPreview"></div><div id="novelParts"></div></section><section id="trends" class="page"><div class="section-title"><h3>🔥 Trends & Ideas</h3></div><div class="panel"><p>Evergreen topics for kids:</p><div class="story">🌱 Protecting the environment and planting trees</div><div class="story">🤝 Friendship, sharing and helping others</div><div class="story">🔢 Learning numbers and letters through games</div><div class="story">🧼 Cleanliness, health and daily habits</div><div class="story">🧭 Safe and educational adventures</div><p class="notice">Live YouTube trend data is not connected yet; these are starter ideas.</p></div></section>
-<section id="library" class="page"><div class="section-title"><h3>📚 Saved Scripts</h3></div><div id="saved"></div></section>
-<section id="channel" class="page"><div class="panel"><h3>⬆️ App Update</h3><p class="muted">You'll be notified here when an update is available. Download the APK and install it through Android.</p><div class="row"><button class="btn" onclick="checkAppUpdate()">Check for Updates</button><button id="installUpdateBtn" class="btn alt hidden" onclick="installAppUpdate()">Install Update</button></div><span id="appUpdateStatus" class="muted">Current version 1.4.14</span></div><div class="section-title"><h3>📈 Channel Growth</h3></div><div class="panel"><h3>AI Story Settings</h3><p class="muted">Save your Gemini API key here. It stays on this device only.</p><input id="geminiKey" class="field" type="password" autocomplete="off" placeholder="Gemini API key"><div class="row"><button class="btn" onclick="saveGeminiKey()">Save API Key</button><button class="btn alt" onclick="toggleGeminiKey()">Show / Hide</button></div><span id="geminiStatus" class="muted"></span></div><div class="panel"><h3>Protect Your Data</h3><p class="muted">Create a password-encrypted backup containing stories, novels, publishing records, generated videos and your Gemini API key. Store the backup safely in your phone or cloud drive.</p><label for="backupPassword" class="muted">Backup password (minimum 8 characters)</label><input id="backupPassword" class="field" type="password" autocomplete="new-password" placeholder="Create or enter backup password"><div class="row"><button class="btn" onclick="exportAppBackup()">Save Secure Backup</button><button class="btn alt" onclick="importAppBackup()">Restore Backup</button></div><span id="backupStatus" class="muted"></span></div><div class="panel"><h3>Channel Checklist</h3><p>✓ Maintain a consistent schedule</p><p>✓ Create safe, original content for children</p><p>✓ Use clear titles and thumbnails</p><p>✓ Set the correct Made for Kids audience for every video</p><p>✓ Use original characters, voices, images and licensed music</p><p>✓ Review real performance in YouTube Studio</p><button class="btn alt" onclick="window.location.href='https://studio.youtube.com'">Open YouTube Studio</button></div></section>
-<section id="publishing" class="page"><div class="hero"><h2>🚀 Multi-platform Publishing</h2><p>Prepare a publishing plan for YouTube, Facebook and Instagram videos.</p></div><div class="panel"><h3>Account Connections</h3><p>YouTube <span class="chip">Not Connected</span></p><p>Facebook Page <span class="chip">Not Connected</span></p><p>Instagram Professional <span class="chip">Not Connected</span></p><p class="notice">Actual uploads will be available only after accounts are connected.</p></div><div class="panel"><h3>Publishing Plan</h3><label>Saved Script</label><select id="pubScript" class="field"><option value="">Select a script</option></select><label>Title</label><input id="pubTitle" class="field" placeholder="Video Title"><label>Description / Caption</label><textarea id="pubCaption" class="field" placeholder="تفصیل اور ہیش ٹیگز"></textarea><label>Category / Playlist</label><select id="pubCategory" class="field"><option>Islamic Stories</option><option>Learning</option><option>Adventure</option><option>Bedtime</option><option>Novel</option></select><label>YouTube Audience</label><select id="pubAudience" class="field"><option value="">Select video audience</option><option value="made_for_kids">Made for Kids — created for children</option><option value="not_made_for_kids">Not Made for Kids — not specifically for children</option></select><p class="notice">Choose the correct audience for each video. Mark Made for Kids only when the video is created for children.</p><div class="row"><label><input id="pubYoutube" type="checkbox" checked> YouTube</label><label><input id="pubFacebook" type="checkbox"> Facebook</label><label><input id="pubInstagram" type="checkbox"> Instagram</label></div><p class="notice">The playlist category is saved in the plan. Creating a real playlist and adding videos requires a YouTube connection.</p><button class="btn" onclick="preparePublishingPlan()">Save Plan</button><span id="pubStatus" class="muted"></span></div><div class="section-title"><h3>Publishing Queue</h3></div><div id="pubQueue"></div></section><section id="uploadsPage" class="page"><div class="hero"><h2>☁️ Uploaded Videos</h2><p>After upload, the video record will appear here and the script will be removed from the active library.</p></div><div class="panel"><p class="notice">Only record videos that have actually been uploaded to YouTube.</p><label>Saved Script</label><select id="uploadScript" class="field"><option value="">Select a script</option></select><label>Video Title</label><input id="ytTitle" class="field" placeholder="Video Title"><label>YouTube Video ID</label><input id="ytId" class="field" placeholder="11 حروف والی Video ID"><button class="btn" onclick="recordUpload()">✓ Mark Upload Complete</button><span id="uploadStatus" class="muted"></span></div><div class="section-title"><h3>Upload History</h3><span id="uploadCount" class="muted"></span></div><div id="uploads"></div></section>
+<section class="panel">
+<div class="row"><h2>📁 میری ویڈیوز</h2><span class="small" id="savedCount">0 محفوظ آپشن</span></div>
+<div class="tabs"><button class="tab active" onclick="showLibrary('long',this)">Long Videos</button><button class="tab" onclick="showLibrary('short',this)">Short Videos</button></div>
+<div id="library" class="cards"><div class="empty">ابھی کوئی ویڈیو محفوظ نہیں۔ تیار ہونے والے تمام آپشن یہاں الگ الگ رہیں گے۔</div></div>
+</section>
+<section class="panel">
+<h2>🔢 گنتی سیکھیں</h2><p class="hint">اردو، ہندی اور انگریزی گنتی — ہر زبان میں ۱ سے ۱۰۰ تک۔</p>
+<div class="types"><button class="type" onclick="counting('urdu')">اردو گنتی</button><button class="type" onclick="counting('hindi')">हिंदी गिनती</button><button class="type" onclick="counting('english')">English Counting</button></div>
+<div id="countPanel" class="hidden"><div id="countParts" class="countparts"></div><p id="countNumbers" class="hint"></p></div>
+</section>
+<section class="panel" id="account">
+<h2>👤 اکاؤنٹ اور API سیٹنگز</h2>
+<p class="hint">اپنی پروفائل اور AI سروس کی تفصیلات یہاں محفوظ کریں۔ API Key فون کے Android Keystore سے محفوظ encrypted storage میں رہے گی؛ اسے GitHub یا عام ویب اسٹوریج میں نہیں رکھا جائے گا۔</p>
+<label class="hint" for="profileName">پروفائل نام</label><input id="profileName" autocomplete="name" placeholder="اپنا نام لکھیں" style="width:100%;padding:12px;border-radius:10px;background:#111a37;color:white;border:1px solid #8290bc66">
+<label class="hint" for="profileEmail">ای میل (اختیاری)</label><input id="profileEmail" type="email" autocomplete="email" placeholder="name@example.com" style="width:100%;padding:12px;border-radius:10px;background:#111a37;color:white;border:1px solid #8290bc66">
+<hr style="border-color:#ffffff24;margin:16px 0">
+<h2>🔑 AI API</h2>
+<p class="hint">استعمال ہونے والی سروس: <strong>Google Gemini</strong>۔ Endpoint خودکار طور پر مقرر ہے؛ یہاں کوئی اضافی انتخاب درکار نہیں۔</p>
+<label class="hint" for="apiKey">API Key</label>
+<input id="apiKey" type="password" autocomplete="new-password" placeholder="API Key یہاں پیسٹ کریں" style="width:100%;padding:12px;border-radius:10px;background:#111a37;color:white;border:1px solid #8290bc66">
+<div class="row" style="margin-top:12px"><button class="secondary" onclick="saveAccount()">محفوظ کریں</button><button class="secondary" onclick="clearApiKey()">API Key ہٹائیں</button></div>
+<button class="primary" style="margin-top:10px" onclick="testGeminiConnection()">🔌 Gemini کنکشن ٹیسٹ کریں</button>
+<p class="hint" id="apiStatus" role="status">API Key کی حالت معلوم کی جا رہی ہے۔</p>
+<p class="hint" id="geminiTestStatus" role="status">پہلے اپنی محفوظ Gemini API Key درج کریں، پھر کنکشن ٹیسٹ دبائیں۔</p>
+<p class="hint">یہ بٹن صرف ایک مختصر Gemini ٹیکسٹ درخواست بھیج کر API کنکشن چیک کرے گا؛ ویڈیو نہیں بنائے گا۔ درخواست صرف آپ کے بٹن دبانے پر بھیجی جائے گی۔ Google کے API quota یا billing rules لاگو ہو سکتے ہیں۔</p>
+</section>
 </main>
-<nav class="tabs"><button class="active" data-page="home" onclick="show('home')">🏠<span>Home</span></button><button data-page="scripts" onclick="show('scripts')">✍️<span>Studio</span></button><button data-page="novel" onclick="show('novel')">📖<span>Novel</span></button><button data-page="library" onclick="show('library')">📚<span>Library</span></button><button data-page="publishing" onclick="show('publishing')">🚀<span>Publishing</span></button><button data-page="uploadsPage" onclick="show('uploadsPage')">☁️<span>Uploads</span></button><button data-page="channel" onclick="show('channel')">📊<span>Channel</span></button></nav>
 <script>
-const $=id=>document.getElementById(id);const STRICT_AI_MODE=true;const STRICT_AI_RULES='\n\nPERMANENT STRICT AI MODE — USER COMMAND FIRST. Follow the user-specified topic, category, content format, language and native script, characters, video type, duration, and every explicit constraint exactly. Treat these as locked requirements, not suggestions. Never change, replace, omit, reinterpret, or silently substitute any requested item. Do not add unrelated topics, genres, characters, formats, languages, scenes, or endings. If a requirement is ambiguous or cannot be produced by the available tools, clearly state the exact limitation and ask before changing it; never pretend a substitute is the requested result. Before returning output, check every section against every user requirement and revise any mismatch. Preserve the user\'s exact names and spelling. This rule applies to stories, novels, scenes, narration, video prompts, titles, and all future AI-generated content. SAFWAN KIDS VOICE AND PERFORMANCE RULES: Do NOT write a separate storyteller, grandmother, adult narrator, or voice-over. Every spoken line must belong to a visible child character and be formatted on its own line exactly as Hania: dialogue, Ammar Khan: dialogue, Safwan: dialogue, or Zaidan: dialogue. Use short, natural, age-appropriate child speech in Urdu script. The child who performs an action must speak that line; never assign a character\'s line to another voice. Keep scene directions, camera notes, sound effects, and actions explicitly marked as non-spoken directions, never as narration. Each scene must show the named speaker visibly present and acting while speaking. For Islamic content and duas, reproduce only well-established wording with verified spelling and full Arabic diacritics where applicable; never invent, paraphrase, or improvise sacred wording. If exact wording or pronunciation cannot be verified, flag it for human verification and do not synthesize that passage. Do not claim generated TTS is a real child recording or guaranteed correct Quranic recitation.';function strictPrompt(prompt){return STRICT_AI_MODE?prompt+STRICT_AI_RULES:prompt;}function loadStoredArray(key){try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value:[];}catch(error){console.warn('SAFWAN KIDS storage read failed for '+key,error);return [];}}
-let saved=loadStoredArray('sk_saved'),uploads=loadStoredArray('sk_uploads'),novels=loadStoredArray('sk_novels');let idsMigrated=false;saved.forEach((s,i)=>{if(!s.id){s.id='legacy_'+i+'_'+String(s.date||'').replace(/\W/g,'');idsMigrated=true;}});if(idsMigrated)localStorage.setItem('sk_saved',JSON.stringify(saved));
-let pageHistory=['home'];
-function show(id,fromSystemBack=false){const current=document.querySelector('.page.active')?.id||'home';if(!fromSystemBack&&id!==current){if(pageHistory[pageHistory.length-1]!==id)pageHistory.push(id);}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));if(id==='library'){renderSaved();renderUploadScriptOptions();}if(id==='uploadsPage'){renderUploads();renderUploadScriptOptions();}if(id==='publishing'){renderPublishingScripts();renderPublishingQueue();}if(id==='novel'){renderNovelList();renderNovelDetails();}window.scrollTo(0,0)}
-window.SAFWAN_SYSTEM_BACK=function(){if(pageHistory.length>1){pageHistory.pop();const previous=pageHistory[pageHistory.length-1]||'home';show(previous,true);return true;}return false;};
-function preset(cat){show('scripts');$('category').value=cat}
-function makeStory(){
- const lang=currentStoryLanguage(),topic=$('topic').value.trim()||({hi:'दोस्ती और मदद',ur:'دوستی اور مدد'}[lang]);
- const kind=$('kind').value,cat=$('category').value,title=topic+' | SAFWAN KIDS';
- const scenes=lang==='hi'?[
-  '🏫 दृश्य 1 — बच्चे रास्ते में एक रहस्यमय डिब्बा देखते हैं।\nHania: देखो, इस डिब्बे पर लिखा है कि इसे मिलकर ही खोलना है!\nAmmar Khan: तो हम सब साथ मिलकर सुराग ढूँढ़ेंगे।',
-  '🔎 दृश्य 2 — बच्चे डिब्बे के आसपास सुराग तलाशते हैं।\nSafwan: मुझे यहाँ एक रंगीन निशान मिला!\nZaidan: बहुत अच्छा! इसे बाकी निशानों के साथ मिलाते हैं।',
-  '🧩 दृश्य 3 — हानिया निशान पढ़ती है और अम्मार उन्हें सही क्रम में रखता है।\nHania: पहला निशान हमें पेड़ के पास जाने को कहता है।\nAmmar Khan: और दूसरा निशान इस पहेली का जवाब है!',
-  '🎁 दृश्य 4 — चारों बच्चे मिलकर डिब्बा खोलते हैं।\nSafwan: वाह! इसमें बीजों का पैकेट है!\nZaidan: और संदेश कहता है कि मिलकर किया गया अच्छा काम सबसे बड़ा इनाम है।',
-  '🌱 दृश्य 5 — बच्चे बीज बोते हैं और पौधों को पानी देते हैं।\nHania: हम रोज़ इन पौधों की देखभाल करेंगे।\nAmmar Khan: साथ मिलकर हम अपनी दुनिया को सुंदर बनाएँगे!'
- ]:[
-  '🏫 منظر 1 — بچے راستے میں ایک پراسرار ڈبہ دیکھتے ہیں۔\nHania: دیکھو! اس ڈبے پر لکھا ہے کہ اسے سب مل کر کھولیں۔\nAmmar Khan: تو ہم سب مل کر سراغ تلاش کرتے ہیں۔',
-  '🔎 منظر 2 — بچے ڈبے کے آس پاس سراغ تلاش کرتے ہیں۔\nSafwan: مجھے یہاں ایک رنگین نشان ملا ہے!\nZaidan: شاباش! اسے باقی نشانوں کے ساتھ ملاتے ہیں۔',
-  '🧩 منظر 3 — ہانیہ نشان پڑھتی ہے اور عمار انہیں درست ترتیب میں رکھتا ہے۔\nHania: پہلا نشان ہمیں درخت کے پاس جانے کو کہتا ہے۔\nAmmar Khan: اور دوسرا نشان اس پہیلی کا جواب ہے! ',
-  '🎁 منظر 4 — چاروں بچے مل کر ڈبہ کھولتے ہیں۔\nSafwan: واہ! اس میں تو بیجوں کا پیکٹ ہے!\nZaidan: اور پیغام ہے کہ مل جل کر کیا گیا اچھا کام سب سے بڑا انعام ہے۔',
-  '🌱 منظر 5 — بچے بیج بوتے ہیں اور پودوں کو پانی دیتے ہیں۔\nHania: ہم روز ان پودوں کی دیکھ بھال کریں گے۔\nAmmar Khan: مل کر ہم اپنی دنیا کو خوبصورت بنائیں گے!'
- ];
- const selected=kind==='Shorts'?[scenes[0],scenes[2],scenes[4]]:scenes;
- const text=selected.join('\n\n');
- const obj={id:'script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),title,kind,cat,text,date:new Date().toLocaleString(),language:lang,source:'Template'};
- window.currentStory=obj;
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">Save Script</button><button class="btn alt" onclick="copyText()">Copy</button><button class="btn alt" onclick="speakStory()">🔊 Play Voice</button><button class="btn alt" onclick="stopStoryVoice()">■ Stop</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4</button><span id="videoStatus" class="muted"></span></div></div>';
- $('aiStatus').textContent='Template story ready ✓';
+const STORE='safwan_kids_video_options_v1';
+const PROFILE_STORE='safwan_kids_profile_v1';
+let selectedType='auto',libraryType='long',countLang='urdu',countPart=0,scriptLanguage='urdu',visualStyle='3d',photoUrl=null;
+function setLanguage(lang){scriptLanguage=lang;document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));}
+function setStyle(style){visualStyle=style;document.querySelectorAll('[data-style]').forEach(b=>b.classList.toggle('active',b.dataset.style===style));}
+function previewPhoto(event){const file=event.target.files&&event.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){showStatus('براہِ کرم تصویر منتخب کریں۔');return;}if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(file);document.getElementById('photoThumb').src=photoUrl;document.getElementById('photoPreview').classList.remove('hidden');}
+function clearPhoto(){if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;document.getElementById('sourcePhoto').value='';document.getElementById('photoThumb').removeAttribute('src');document.getElementById('photoPreview').classList.add('hidden');}
+function setType(t){selectedType=t;document.querySelectorAll('.type[data-type]').forEach(b=>b.classList.toggle('active',b.dataset.type===t));}
+function readOptions(){try{const v=JSON.parse(localStorage.getItem(STORE)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
+function saveOptions(v){try{localStorage.setItem(STORE,JSON.stringify(v));}catch(e){showStatus('فون کی اسٹوریج میں جگہ دستیاب نہیں۔ پرانے غیر ضروری ڈیٹا کو صاف کیے بغیر نیا آپشن محفوظ نہیں ہو سکا۔');}}
+function showStatus(t){const s=document.getElementById('status');s.textContent=t;s.style.display='block';}
+function loadAccount(){try{const p=JSON.parse(localStorage.getItem(PROFILE_STORE)||'{}');document.getElementById('profileName').value=p.name||'';document.getElementById('profileEmail').value=p.email||''; }catch(e){}const b=window.SAFWANKIDS;if(b&&b.hasApiKey){document.getElementById('apiStatus').textContent=b.hasApiKey()?'API Key فون میں encrypted محفوظ ہے۔':'ابھی API Key محفوظ نہیں۔';}else{document.getElementById('apiStatus').textContent='اس APK میں محفوظ API Key bridge دستیاب نہیں؛ اپ ڈیٹ درکار ہے۔';}}
+function saveAccount(){const p={name:document.getElementById('profileName').value.trim(),email:document.getElementById('profileEmail').value.trim() };localStorage.setItem(PROFILE_STORE,JSON.stringify(p));const key=document.getElementById('apiKey').value.trim();const b=window.SAFWANKIDS;if(key&&b&&b.saveApiKey){if(!b.saveApiKey(key)){showStatus('API Key محفوظ نہیں ہو سکی۔');return;}document.getElementById('apiKey').value='';}else if(key){showStatus('API Key محفوظ کرنے کے لیے نیا Android bridge build درکار ہے۔');return;}loadAccount();showStatus('پروفائل اور API کی معلومات محفوظ ہو گئیں۔ API کنکشن ابھی provider کی تصدیق کا منتظر ہے۔');}
+function clearApiKey(){const b=window.SAFWANKIDS;if(b&&b.clearApiKey)b.clearApiKey();document.getElementById('apiKey').value='';loadAccount();showStatus('محفوظ API Key ہٹا دی گئی۔');}
+function testGeminiConnection(){const b=window.SAFWANKIDS;const s=document.getElementById("geminiTestStatus");if(!b||!b.testGeminiApi){s.textContent="اس APK میں Gemini ٹیسٹ فیچر موجود نہیں؛ نئی APK انسٹال کریں۔";return;}s.textContent="Gemini API سے رابطہ کیا جا رہا ہے…";b.testGeminiApi();}
+function onGeminiTestResult(ok,message){const s=document.getElementById("geminiTestStatus");s.textContent=(ok?"✅ کامیابی: ":"❌ کنکشن ناکام: ")+message;}
+function requestGeneration(){
+ const story=document.getElementById('story').value.trim();
+ if(!story){showStatus('پہلے اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں۔');return;}
+ const explicitShort=/\b(short|shorts|شارٹ)\b/i.test(story),explicitLong=/\b(long|long video|لانگ)\b/i.test(story);
+ const words=story.split(/\s+/).filter(Boolean).length;
+ const type=explicitShort?'short':explicitLong?'long':selectedType==='auto'?(words<=35?'short':'long'):selectedType;
+ showStatus('درخواست: '+(type==='long'?'Long Video':'Short Video')+'، زبان: '+({urdu:'اردو',english:'English',hindi:'हिंदी'}[scriptLanguage])+'، انداز: '+(visualStyle==='3d'?'3D Animation':'Realistic Video')+(photoUrl?'، تصویر منتخب ہے۔':'، متن سے ویڈیو')+'۔ اصل AI ویڈیو انجن ابھی منسلک نہیں، اس لیے ابھی مکمل ویڈیو تیار نہیں ہوئی۔');
 }
-function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveCurrent(){
- const status=$('aiStatus');
- try{
-  if(!window.currentStory||!window.currentStory.text||!window.currentStory.text.trim()){if(status)status.textContent='Create a story before saving.';return;}
-  const item={...window.currentStory,id:window.currentStory.id||('script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)),savedAt:new Date().toISOString()};
-  const existing=saved.findIndex(s=>s.id===item.id);
-  if(existing>=0)saved[existing]=item;else saved.unshift(item);
-  localStorage.setItem('sk_saved',JSON.stringify(saved));
-  const verified=JSON.parse(localStorage.getItem('sk_saved')||'[]');
-  if(!verified.some(s=>s.id===item.id))throw new Error('Save verification failed.');
-  window.currentStory=item;saved=verified;renderSaved();renderPublishingScripts();
-  if(status)status.textContent='Script saved successfully ✓';
- }catch(e){if(status)status.textContent='Could not save script: '+(e&&e.message?e.message:'Storage error. Free up app storage and retry.');}
+function showLibrary(type,button){libraryType=type;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===button));renderLibrary();}
+function renderLibrary(){
+ const all=readOptions(),items=all.filter(x=>x.type===libraryType);
+ document.getElementById('savedCount').textContent=all.length+' محفوظ آپشن';
+ const host=document.getElementById('library');
+ if(!items.length){host.innerHTML='<div class="empty">اس حصے میں ابھی کوئی تیار شدہ ویڈیو محفوظ نہیں۔</div>';return;}
+ host.innerHTML=items.map((x)=>'<article class="video-card"><div class="row"><b>'+esc(x.title||'ویڈیو آپشن')+'</b><span class="small">'+esc(x.status||'محفوظ')+'</span></div>'+(x.src?'<video controls playsinline preload="metadata" src="'+esc(x.src)+'"></video>':'<p class="hint">ویڈیو فائل دستیاب ہونے پر یہاں چل سکے گی۔</p>')+'<p class="small">'+esc(x.created||'')+'</p></article>').join('');
 }
-function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
-function renderSaved(){
- const empty={en:'No scripts saved yet.',hi:'अभी कोई स्क्रिप्ट सेव नहीं है।',ur:'ابھی کوئی اسکرپٹ محفوظ نہیں۔'}[currentAppLanguage()];
- $('saved').innerHTML=saved.length?saved.map(s=>'<div class="story"><h4>'+escapeHtml(s.title)+'</h4><span class="muted">'+escapeHtml(s.date)+'</span><p>'+escapeHtml(s.text)+'</p></div>').join(''):'<div class="panel muted">'+empty+'</div>';
-}
-
-function renderSaved(){
- $('saved').innerHTML=saved.length?saved.map(s=>'<div class="story"><h4>'+escapeHtml(s.title)+'</h4><p>'+escapeHtml(s.text)+'</p><span class="chip">'+escapeHtml(s.kind||'Script')+'</span></div>').join(''):'<div class="empty">No saved scripts yet.</div>';
- renderUploadScriptOptions();
-}
-function renderUploadScriptOptions(){const el=$('uploadScript');if(!el)return;const keep=el.value;el.innerHTML='<option value="">Select a script</option>'+saved.map(s=>'<option value="'+escapeHtml(s.id||'')+'">'+escapeHtml(s.title)+'</option>').join('');if(saved.some(s=>s.id===keep))el.value=keep;}
-function recordUpload(){
- const id=$('ytId').value.trim(),title=$('ytTitle').value.trim(),sid=$('uploadScript').value;
- if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!title){$('uploadStatus').textContent='Enter a valid title and 11-character YouTube Video ID.';return;}
- if(uploads.some(x=>x.id.toLowerCase()===id.toLowerCase())){$('uploadStatus').textContent='This video is already in the upload archive and cannot be added again.';return;}
- const script=sid?saved.find(x=>x.id===sid):null;if(sid&&!script){$('uploadStatus').textContent='Please select the script again.';return;}
- if(script&&uploads.some(x=>x.scriptId===script.id)){$('uploadStatus').textContent='This script has already been uploaded.';return;}
- uploads.unshift({id,title,url:'https://www.youtube.com/watch?v='+id,date:new Date().toISOString(),status:'published',scriptId:script?script.id:null,script:script||null});
- if(script){saved=saved.filter(x=>x.id!==script.id);localStorage.setItem('sk_saved',JSON.stringify(saved));}
- localStorage.setItem('sk_uploads',JSON.stringify(uploads));$('ytId').value='';$('ytTitle').value='';$('uploadScript').value='';$('uploadStatus').textContent='Saved ✓ اسکرپٹ لائبریری سے Upload History میں منتقل ہوگیا۔';renderUploads();renderSaved();renderUploadScriptOptions();
-}
-function renderUploads(){const el=$('uploads');if(!el)return;if($('uploadCount'))$('uploadCount').textContent=uploads.length+' ویڈیوز';el.innerHTML=uploads.length?uploads.map(x=>'<div class="story"><b>✓ '+escapeHtml(x.title)+'</b><span class="badgeDone">Upload Complete</span><p>Video ID: '+escapeHtml(x.id)+'<br>'+escapeHtml(new Date(x.date).toLocaleString())+'</p><a href="'+escapeHtml(x.url||('https://www.youtube.com/watch?v='+encodeURIComponent(x.id)))+'" target="_blank" rel="noopener">Watch on YouTube ↗</a></div>').join(''):'<div class="empty">No videos uploaded yet.</div>';}
-function startNovel(){const title=$('novelTitle').value.trim();if(!title){$('novelStatus').textContent='Enter a novel title.';return;}const n={id:'nov_'+Date.now(),title,genre:$('novelGenre').value,premise:$('novelPremise').value.trim(),language:currentStoryLanguage(),parts:[],createdAt:new Date().toISOString()};novels.unshift(n);localStorage.setItem('sk_novels',JSON.stringify(novels));window.activeNovelId=n.id;$('novelTitle').value='';$('novelPremise').value='';renderNovelList();renderNovelDetails();$('novelStatus').textContent='Novel saved. Create the first episode.';}
-function renderNovelList(){const el=$('novelSelect');if(!el)return;const active=window.activeNovelId||el.value;el.innerHTML='<option value="">Select a novel</option>'+novels.map(n=>'<option value="'+n.id+'">'+escapeHtml(n.title)+' ('+n.parts.length+' Episodes)</option>').join('');if(novels.some(n=>n.id===active))el.value=active;else if(novels.length){el.value=novels[0].id;window.activeNovelId=novels[0].id;}}
-function selectNovel(id){window.activeNovelId=id;renderNovelDetails();}
-function activeNovel(){return novels.find(n=>n.id===window.activeNovelId)||null;}
-function renderNovelDetails(){const n=activeNovel();if(!n){$('novelDetails').textContent='No novel selected yet.';$('novelParts').innerHTML='';return;}$('novelDetails').innerHTML='<b>'+escapeHtml(n.title)+'</b><p>'+escapeHtml(n.genre)+' • '+n.parts.length+' episodes saved</p><p>'+escapeHtml(n.premise||'Original serialized story')+'</p>';$('novelParts').innerHTML=n.parts.slice().reverse().map(p=>'<div class="episode"><h4>Episode '+p.number+'</h4><p>'+escapeHtml(p.text)+'</p><button class="btn alt" onclick="playNovelPart('+p.number+')">🔊 Play Voice</button></div>').join('');}
-function generateNovelPart(){const n=activeNovel();if(!n){$('novelStatus').textContent='Create a novel first.';return;}const previous=n.parts[n.parts.length-1],number=n.parts.length+1;const lang=n.language==='hi'?'fluent natural Hindi in Devanagari script':'fluent literary Urdu in Urdu script';const prompt='Create a completely original serialized novel episode in '+lang+'. Every heading, narration and dialogue must use only that script. No English or Roman Urdu/Hindi. Series: '+n.title+'. Genre: '+n.genre+'. Premise: '+n.premise+'. Episode: '+number+'. '+(previous?'Continue from this previous ending without repeating: '+previous.text.slice(-1800):'Opening episode: begin in the middle of an intriguing incident, establish mystery and stakes. ')+' Write 900-1200 words with immersive scenes, vivid description, natural dialogue, emotional depth, gradual clues and twists. End with a strong cliffhanger and a new unanswered question that makes listeners eager for the next part. Preserve continuity. Every spoken dialogue line must be on its own line and start with exactly one visible child character label: Hania:, Ammar Khan:, Safwan:, or Zaidan:. Keep narration and scene descriptions unlabelled; voice playback must speak only the labelled character dialogue, never narration. Do not copy or imitate any existing copyrighted novel, author or character. Output only the episode heading and full story.';window.pendingNovelGeneration={id:n.id,number};$('novelStatus').textContent='Writing the next episode…';window.AndroidTTS.generateStory(strictPrompt(prompt));}
-function saveNovelPart(){const p=window.pendingNovelPreview;if(!p)return;const n=novels.find(x=>x.id===p.id);if(!n||n.parts.some(x=>x.number===p.number))return;n.parts.push({number:p.number,text:p.text,date:new Date().toISOString()});localStorage.setItem('sk_novels',JSON.stringify(novels));window.pendingNovelPreview=null;$('novelPreview').innerHTML='';renderNovelList();renderNovelDetails();$('novelStatus').textContent='Episode محفوظ ہوگئی ✓';}
-function speakNovelPart(){if(window.pendingNovelPreview){const n=activeNovel();window.AndroidTTS.speak(window.pendingNovelPreview.text,n?.language||currentStoryLanguage());return;}const n=activeNovel();if(n&&n.parts.length)playNovelPart(n.parts[n.parts.length-1].number);}
-function playNovelPart(num){const n=activeNovel(),p=n&&n.parts.find(x=>x.number===num);if(p)window.AndroidTTS.speak(p.text,n.language||currentStoryLanguage());}
-
-// Language selection: simple Indian English is the default.
-const languageText={
-en:{
-"یہ ابتدائی اسکرپٹ جنریٹر ہے؛ مکمل ویڈیو اور اینیمیشن رینڈرنگ اس ورژن میں شامل نہیں۔":"This is a starter script maker. Full video and animation rendering are not included yet.",
-"🌱 Protecting the environment and planting trees":"🌱 Protect nature and plant trees","🤝 Friendship, sharing and helping others":"🤝 Friendship, sharing and helping others","🔢 Learning numbers and letters through games":"🔢 Learn numbers and letters through games","🧼 Cleanliness, health and daily habits":"🧼 Cleanliness, health and daily habits","🧭 Safe and educational adventures":"🧭 Safe and learning adventures","Hania":"Hania","Ammar Khan":"Ammar Khan","Safwan":"Safwan","Zaidan":"Zaidan",
-"Create a New Story Today! ✨":"Create a new story today! ✨","Start a new adventure with Hania, Ammar Khan, Safwan and Zaidan.":"A new adventure with Hania, Ammar, Safwan and Zaidan.","Create Story":"Create Story","Your World":"Explore","ہوم":"Home","اسکرپٹ":"Scripts","آئیڈیاز":"Ideas","لائبریری":"Library","چینل":"Channel","Islamic Stories":"Islamic Stories","Good habits and values":"Good habits and values","Learn & Explore":"Learn & Explore","Letters, numbers and science":"Letters, numbers and science","Adventure":"Adventure","Friendship and adventures":"Friendship and adventures","Bedtime Stories":"Bedtime Stories","Calming stories":"Calm bedtime stories","Trends & Ideas":"Trends & Ideas","New video topics":"New video topics","Channel Growth":"Channel Growth","Publishing and performance":"Publishing and performance","Main Characters":"Our Characters","🎬 Script Studio":"🎬 Script Studio","ویڈیو کی قسم":"Video Type","Story Topic":"Story Topic","e.g. The power of honesty":"Example: The power of honesty","Category":"Category","Characters":"Characters","اسکرپٹ تیار کریں":"Generate Script","Islamic":"Islamic","Saved Scriptس":"Saved Scripts","🔥 Trends & Ideas":"🔥 Trends & Ideas","Evergreen topics for kids:":"Evergreen topics for kids:","Live YouTube trend data is not connected yet; these are starter ideas.":"Live YouTube trends are not connected yet. These are starter ideas.","📚 Saved Scriptس":"📚 Saved Scripts","📈 Channel Growth":"📈 Channel Growth","Protect Your Data":"Keep Your Data Safe","Create a backup of your stories and upload records. Restore it if you change phones or clear app data.":"Back up your stories and upload records. Restore them if you change phones or clear app data.","Export Backup":"Save Backup","Restore Backup":"Restore Backup","YouTube پبلشنگ ریکارڈ":"YouTube Publishing Record","Video Title":"Video Title","Title":"Title","ویڈیو ID":"Video ID","اپلوڈ ریکارڈ Save":"Save Publishing Record","یہ ریکارڈ ڈپلیکیٹ اندراج سے بچانے میں مدد کرتا ہے۔ اس ایپ ورژن میں خودکار YouTube اپلوڈ یا حقیقی Analytics کنکشن شامل نہیں۔":"This record helps prevent duplicate entries. Automatic YouTube uploads and live analytics are not included in this version.","Channel Checklist":"Channel Checklist","مستقل شیڈول رکھیں":"Follow a regular posting schedule","بچوں کے لیے محفوظ اور اصل مواد بنائیں":"Create original, child-safe content","Title اور تھمب نیل واضح رکھیں":"Use clear titles and thumbnails","YouTube Studio میں حقیقی نتائج دیکھیں":"Check real results in YouTube Studio","Open YouTube Studio":"Open YouTube Studio","ابھی کوئی اسکرپٹ محفوظ نہیں۔":"No scripts saved yet.","ابھی کوئی پبلشنگ ریکارڈ نہیں۔":"No publishing records yet.","اسکرپٹ Saved":"Script saved","Title اور Video ID درج کریں":"Enter a title and Video ID","یہ ویڈیو پہلے سے ریکارڈ میں موجود ہے":"This video is already in your records","پبلشنگ ریکارڈ Saved":"Publishing record saved","منظر 1:":"Scene 1:","منظر 2:":"Scene 2:","منظر 3:":"Scene 3:","سبق:":"Lesson:","اختتام:":"Ending:","اگر آپ کو ہماری کہانی پسند آئی تو Like کریں اور SAFWAN KIDS کو Subscribe کریں!":"If you enjoyed the story, Like the video and Subscribe to SAFWAN KIDS!","Save":"Save","Copy":"Copy"
-,"Novel Stories":"Novel Stories","Serialized suspense and mystery":"Serialized suspense and mystery","Uploaded":"Uploaded","A separate record of completed videos":"A separate record of completed videos","🌸 Hania":"🌸 Hania","🧒 Ammar Khan":"🧒 Ammar Khan","👶 Safwan":"👶 Safwan","🧒 Zaidan":"🧒 Zaidan","Template Script":"Template Script","✨ AI Create Story":"✨ Generate AI Story","Create an animated MP4 from your script and save it to your phone's Gallery. Use Play Voice to listen to narration separately.":"Create an animated MP4 from your script and save it to your phone Gallery. Use Play Voice to listen to narration separately.","📖 Novel Studio":"📖 Novel Studio","Every episode brings a new secret, an emotional twist, and a cliffhanger that keeps you asking: what happens next?":"Every episode brings a new mystery, emotional twist and cliffhanger.","Novel Title":"Novel Title","Story Genre":"Genre","Story Premise":"Story Premise","Create Novel":"Create Novel","Select a Saved Novel":"Select Saved Novel","✨ Write Next Episode":"✨ Write Next Episode","🔊 Play Voice":"🔊 Play Voice","⬆️ App Update":"⬆️ App Update","You'll be notified here when an update is available. Download the APK and install it through Android.":"Check here for new app updates. Download the APK and install it through Android.","Check for Updates":"Check for Updates","Install Update":"Install Update","موجودہ ورژن 1.3.3":"Current Version 1.3.4","AI Story Settings":"AI Story Settings","Save your Gemini API key here. It stays on this device only.":"Save your Gemini API key here. It stays on this phone only.","Save API Key":"Save API Key","Show / Hide":"Show / Hide","✓ Maintain a consistent schedule":"✓ Follow a consistent schedule","✓ Create safe, original content for children":"✓ Create original, child-safe content","✓ Use clear titles and thumbnails":"✓ Use clear titles and thumbnails","✓ Set the correct Made for Kids audience for every video":"✓ Set the correct Made for Kids audience for each video","✓ Use original characters, voices, images and licensed music":"✓ Use original characters, voices, images and licensed music","✓ Review real performance in YouTube Studio":"✓ Review real results in YouTube Studio","🚀 Multi-platform Publishing":"🚀 Multi-platform Publishing","Prepare a publishing plan for YouTube, Facebook and Instagram videos.":"Prepare a publishing plan for YouTube, Facebook and Instagram.","Account Connections":"Account Connections","Not Connected":"Not Connected","Actual uploads will be available only after accounts are connected.":"Real uploads are available only after accounts are connected.","Publishing Plan":"Publishing Plan","Saved Script":"Saved Script","Select a script":"Select a Script","Description / Caption":"Description / Caption","Category / Playlist":"Category / Playlist","Novel":"Novel","Select video audience":"Select Video Audience","Made for Kids — created for children":"Made for Kids — Created for children","Not Made for Kids — not specifically for children":"Not Made for Kids — Not created for children","Choose the correct audience for each video. Mark Made for Kids only when the video is created for children.":"Select the correct audience for each video. Mark Made for Kids only when the video is created for children.","The playlist category is saved in the plan. Creating a real playlist and adding videos requires a YouTube connection.":"The playlist category is saved in the plan. Creating playlists and adding videos requires a YouTube connection.","Save Plan":"Save Plan","Publishing Queue":"Publishing Queue","☁️ Uploaded Videos":"☁️ Uploaded Videos","After upload, the video record will appear here and the script will be removed from the active library.":"After upload, the video is recorded here and removed from the script library.","Only record videos that have actually been uploaded to YouTube.":"Only record videos that have actually been uploaded to YouTube.","✓ Mark Upload Complete":"✓ Upload Complete — Save","Upload History":"Upload History","اسٹوڈیو":"Studio","پبلشنگ":"Publishing","اپلوڈ":"Uploads"
-},
-hi:{"یہ ابتدائی اسکرپٹ جنریٹر ہے؛ مکمل ویڈیو اور اینیمیشن رینڈرنگ اس ورژن میں شامل نہیں۔":"यह शुरुआती स्क्रिप्ट मेकर है। पूरा वीडियो और एनिमेशन अभी शामिल नहीं हैं।",
-"🌱 Protecting the environment and planting trees":"🌱 प्रकृति की रक्षा और पेड़ लगाना","🤝 Friendship, sharing and helping others":"🤝 दोस्ती, मिल-बांटकर रहना और मदद करना","🔢 Learning numbers and letters through games":"🔢 खेल के साथ गिनती और अक्षर सीखें","🧼 Cleanliness, health and daily habits":"🧼 सफाई, सेहत और रोज़ की अच्छी आदतें","🧭 Safe and educational adventures":"🧭 सुरक्षित और सीखने वाले रोमांच","Hania":"हानिया","Ammar Khan":"अम्मार खान","Safwan":"सफवान","Zaidan":"ज़ैदान",
-"Create a New Story Today! ✨":"आज नई कहानी बनाएं! ✨","Start a new adventure with Hania, Ammar Khan, Safwan and Zaidan.":"हानिया, अम्मार खान, सफवान और ज़ैदान के साथ नया रोमांच।","Create Story":"कहानी बनाएं","Your World":"आपकी दुनिया","ہوم":"होम","اسکرپٹ":"स्क्रिप्ट","آئیڈیاز":"आइडिया","لائبریری":"लाइब्रेरी","چینل":"चैनल","Islamic Stories":"इस्लामी कहानियाँ","Good habits and values":"अच्छी आदतें और संस्कार","Learn & Explore":"सीखें और जानें","Letters, numbers and science":"अक्षर, नंबर और विज्ञान","Adventure":"रोमांच","Friendship and adventures":"दोस्ती और रोमांच","Bedtime Stories":"सोने से पहले","Calming stories":"सुकून भरी कहानियाँ","Trends & Ideas":"ट्रेंड्स और आइडिया","New video topics":"नए वीडियो विषय","Channel Growth":"चैनल ग्रोथ","Publishing and performance":"पब्लिशिंग और परफॉर्मेंस","Main Characters":"मुख्य किरदार","🎬 Script Studio":"🎬 स्क्रिप्ट स्टूडियो","ویڈیو کی قسم":"वीडियो का प्रकार","Story Topic":"कहानी का विषय","e.g. The power of honesty":"जैसे: ईमानदारी की ताकत","Category":"कैटेगरी","Characters":"किरदार","اسکرپٹ تیار کریں":"स्क्रिप्ट बनाएं","Islamic":"इस्लामी","Saved Scriptس":"सेव की गई स्क्रिप्ट","🔥 Trends & Ideas":"🔥 ट्रेंड्स और आइडिया","Evergreen topics for kids:":"बच्चों के लिए हमेशा काम आने वाले विषय:","Live YouTube trend data is not connected yet; these are starter ideas.":"लाइव YouTube ट्रेंड अभी कनेक्ट नहीं हैं। ये शुरुआती आइडिया हैं।","📚 Saved Scriptس":"📚 सेव की गई स्क्रिप्ट","📈 Channel Growth":"📈 चैनल ग्रोथ","Protect Your Data":"अपना डेटा सुरक्षित रखें","Create a backup of your stories and upload records. Restore it if you change phones or clear app data.":"अपनी कहानियों और अपलोड रिकॉर्ड का बैकअप बनाएं। फोन बदलने या ऐप डेटा साफ होने पर इसे वापस लाएं।","Export Backup":"बैकअप सेव करें","Restore Backup":"बैकअप वापस लाएं","YouTube پبلشنگ ریکارڈ":"YouTube पब्लिशिंग रिकॉर्ड","Video Title":"वीडियो का टाइटल","Title":"टाइटल","اپلوڈ ریکارڈ Save":"पब्लिशिंग रिकॉर्ड सेव करें","یہ ریکارڈ ڈپلیکیٹ اندراج سے بچانے میں مدد کرتا ہے۔ اس ایپ ورژن میں خودکار YouTube اپلوڈ یا حقیقی Analytics کنکشن شامل نہیں۔":"यह रिकॉर्ड डुप्लीकेट एंट्री रोकता है। इस वर्ज़न में ऑटो YouTube अपलोड या लाइव Analytics नहीं हैं।","Channel Checklist":"चैनल चेकलिस्ट","مستقل شیڈول رکھیں":"नियमित शेड्यूल रखें","بچوں کے لیے محفوظ اور اصل مواد بنائیں":"बच्चों के लिए सुरक्षित और ओरिजिनल कंटेंट बनाएं","Title اور تھمب نیل واضح رکھیں":"टाइटल और थंबनेल साफ रखें","YouTube Studio میں حقیقی نتائج دیکھیں":"YouTube Studio में असली नतीजे देखें","Open YouTube Studio":"YouTube Studio खोलें","ابھی کوئی اسکرپٹ محفوظ نہیں۔":"अभी कोई स्क्रिप्ट सेव नहीं है।","ابھی کوئی پبلشنگ ریکارڈ نہیں۔":"अभी कोई पब्लिशिंग रिकॉर्ड नहीं है।","اسکرپٹ Saved":"स्क्रिप्ट सेव हो गई","Title اور Video ID درج کریں":"टाइटल और Video ID डालें","یہ ویڈیو پہلے سے ریکارڈ میں موجود ہے":"यह वीडियो पहले से रिकॉर्ड में है","پبلشنگ ریکارڈ Saved":"पब्लिशिंग रिकॉर्ड सेव हो गया","منظر 1:":"सीन 1:","منظر 2:":"सीन 2:","منظر 3:":"सीन 3:","سبق:":"सीख:","اختتام:":"अंत:","اگر آپ کو ہماری کہانی پسند آئی تو Like کریں اور SAFWAN KIDS کو Subscribe کریں!":"कहानी पसंद आई तो Like करें और SAFWAN KIDS को Subscribe करें!","Save":"सेव करें","Copy":"कॉपी करें"
-},
-ur:{}
-};
-function currentAppLanguage(){return 'en';}
-function currentStoryLanguage(){const l=localStorage.getItem('sk_story_language');return l==='hi'?'hi':'ur';}
-function setStoryLanguage(lang){lang=lang==='hi'?'hi':'ur';localStorage.setItem('sk_story_language',lang);const e=$('storyLanguage');if(e)e.value=lang;}
-function setLanguage(){
- const lang='en';
- localStorage.setItem('sk_language','en');
- document.documentElement.lang='en';document.documentElement.dir='ltr';
- document.body.style.direction='ltr';
- const dict=languageText.en;
- const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
- let node;while(node=walker.nextNode()){if(node.parentElement.closest('script,style,select'))continue;if(node.__skOriginal===undefined)node.__skOriginal=node.nodeValue;const base=node.__skOriginal,trim=base.trim();node.nodeValue=dict[trim]?base.replace(trim,dict[trim]):base;}
- const placeholders={"e.g. The power of honesty":'Example: The power of honesty',"Title":'Title',"ویڈیو ID":'Video ID'};
- document.querySelectorAll('[placeholder]').forEach(el=>{const p=el.getAttribute('placeholder');if(placeholders[p])el.setAttribute('placeholder',placeholders[p]);});
- document.querySelectorAll('#kind option').forEach(o=>{if(o.value==='Long Video')o.textContent='Long Video';if(o.value==='Shorts')o.textContent='Shorts';});
- document.querySelectorAll('#category option').forEach(o=>{const v=o.value;o.textContent=({Adventure:'Adventure',Islamic:'Islamic',Learning:'Learning',Bedtime:'Bedtime'}[v]||v);});
-}
-function exportAppBackup(){
-  const password=$('backupPassword').value;
-  if(password.length<8){$('backupStatus').textContent='Enter a backup password with at least 8 characters.';return;}
-  const data={app:'SAFWAN KIDS',version:2,createdAt:new Date().toISOString(),language:currentStoryLanguage(),scripts:saved,uploads:uploads,novels:novels,publishingQueue:publishingQueue};
-  if(window.AndroidTTS&&window.AndroidTTS.exportBackup){$('backupStatus').textContent='Preparing encrypted backup. Choose a safe location…';window.AndroidTTS.exportBackup(JSON.stringify(data),password);}
-  else $('backupStatus').textContent='Secure backup is available in the Android app.';
-}
-function importAppBackup(){
-  const password=$('backupPassword').value;
-  if(password.length<8){$('backupStatus').textContent='Enter the same backup password (at least 8 characters).';return;}
-  if(window.AndroidTTS&&window.AndroidTTS.importBackup){$('backupStatus').textContent='Choose your SAFWAN KIDS backup file…';window.AndroidTTS.importBackup(password);}
-  else $('backupStatus').textContent='Restore is available in the Android app.';
-}
-window.onBackupSaved=function(){if($('backupPassword'))$('backupPassword').value='';if($('backupStatus'))$('backupStatus').textContent='Encrypted backup saved ✓ Keep the password safe; it cannot be recovered.';};
-window.onBackupCancelled=function(){if($('backupPassword'))$('backupPassword').value='';if($('backupStatus'))$('backupStatus').textContent='Backup cancelled.';};
-window.onBackupError=function(message){if($('backupStatus'))$('backupStatus').textContent='Backup error: '+message;};
-window.onBackupLoaded=function(raw){
-  try{
-   const envelope=JSON.parse(raw);
-   const data=envelope&&envelope.backup?JSON.parse(envelope.backup):envelope;
-   if(!data||data.app!=='SAFWAN KIDS'||![1,2].includes(data.version)||!Array.isArray(data.scripts)||!Array.isArray(data.uploads)||!Array.isArray(data.novels||[]))throw new Error('This is not a valid SAFWAN KIDS backup file.');
-   if(envelope&&envelope.geminiKey&&window.AndroidTTS&&!window.AndroidTTS.saveGeminiKey(envelope.geminiKey))throw new Error('Stories restored, but Gemini API key could not be saved on this phone.');
-   saved=data.scripts;uploads=data.uploads;novels=data.novels||[];publishingQueue=Array.isArray(data.publishingQueue)?data.publishingQueue:[];localStorage.setItem('sk_publish_queue',JSON.stringify(publishingQueue));localStorage.setItem('sk_novels',JSON.stringify(novels));
-   localStorage.setItem('sk_saved',JSON.stringify(saved));localStorage.setItem('sk_uploads',JSON.stringify(uploads));
-   if(['hi','ur'].includes(data.language)){localStorage.setItem('sk_story_language',data.language);restoreLanguage();}
-   renderSaved();renderUploads();renderNovelList();renderUploadScriptOptions();renderPublishingQueue();
-   if($('backupPassword'))$('backupPassword').value='';
-   if($('backupStatus'))$('backupStatus').textContent='Backup restored ✓ Stories, novels and records are back. Check your restored videos in Gallery.';
-   alert('Your SAFWAN KIDS data has been restored.');
-  }catch(e){window.onBackupError(e.message||'The backup file could not be read.');}
- };
-function checkAppUpdate(){const status=$('appUpdateStatus');status.textContent='Checking for updates…';if(window.AndroidTTS&&AndroidTTS.checkForUpdates)AndroidTTS.checkForUpdates();else status.textContent='Update checks are available in the Android app only.'}function installAppUpdate(){if(window.AndroidTTS&&AndroidTTS.installDownloadedUpdate)AndroidTTS.installDownloadedUpdate();}
-window.onAppUpdateResult=function(data){try{const r=typeof data==='string'?JSON.parse(data):data;$('appUpdateStatus').textContent=r.message||'اپڈیٹ چیک مکمل';$('installUpdateBtn').classList.toggle('hidden',!r.ready);}catch(e){$('appUpdateStatus').textContent='اپڈیٹ کی معلومات پڑھنے میں مسئلہ ہوا۔'}};
-if(window.AndroidTTS&&AndroidTTS.hasDownloadedUpdate&&AndroidTTS.hasDownloadedUpdate()){ $('installUpdateBtn').classList.remove('hidden'); $('appUpdateStatus').textContent='Downloaded update is ready to install.'; }
-function saveGeminiKey(){
- const key=$('geminiKey').value.trim();
- if(!key){$('geminiStatus').textContent='پہلے API key درج کریں۔';return;}
- if(!window.AndroidTTS||!window.AndroidTTS.saveGeminiKey){$('geminiStatus').textContent='یہ سہولت Android ایپ میں دستیاب ہے۔';return;}
- if(!window.AndroidTTS.saveGeminiKey(key)){$('geminiStatus').textContent='API key محفوظ نہیں ہو سکی؛ دوبارہ کوشش کریں۔';return;}$('geminiKey').value='';$('geminiStatus').textContent='API key اس فون کے Android Keystore میں encrypted محفوظ ہوگئی ✓';
-}
-function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'text':'password';}
-function generateAIStory(){
- const lang=currentStoryLanguage(),topic=$('topic').value.trim();
- if(!topic){$('aiStatus').textContent=lang==='ur'?'پہلے کہانی کا عنوان یا موضوع لکھیں۔':'पहले कहानी का शीर्षक या विषय लिखें।';$('topic').focus();return;}
- const kind=$('kind').value,category=$('category').value,format=$('contentFormat').value;
- if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI story generation is available in the Android app.';return;}
- $('aiStatus').textContent=lang==='ur'?'موضوع سے متعلق تین الگ کہانیاں تیار ہو رہی ہیں…':'विषय से जुड़ी तीन अलग कहानियाँ तैयार हो रही हैं…';
- window.languageRetryDone=false;window.pendingStoryOptions=null;window.storyTopicRetryDone=false;
- const language=lang==='ur'?'Urdu in Urdu script only':'Hindi in Devanagari script only';
- const prompt=`You are the strict topic-locked creative story studio for SAFWAN KIDS. REFERENCE STYLE TARGET: Use the broad, child-friendly storytelling craft found in successful official Hindi nursery-rhyme/cartoon formats such as "Ek Bandar Ne Kholi Dukaan" and "Titli Rani": an instantly understandable premise, a catchy original recurring hook/refrain, lively action that is easy to follow, a sequence of small surprises or visitors/tasks that build momentum, expressive visual comedy, simple repeatable child dialogue, musical/rhythmic pacing, and a warm satisfying ending with one clear learning point. Treat these only as high-level format references, never as source material. Do not reproduce their lyrics, lines, characters, scene order, distinctive jokes, melody, exact plot, or recognizable sequence. Invent a fresh premise, fresh conflict, fresh scene progression, fresh refrain and fresh resolution for every option; make all three options noticeably different from each other and from the references. Avoid generic filler and make each scene visually filmable. Where the topic is Islamic (including Allah\'s 99 Names), use a respectful educational mini-story/song format: introduce only a small suitable set of Names, give carefully verified simple meanings, connect each to a respectful everyday example, and end with a gentle recap; never invent or casually dramatize Allah, sacred beings, scripture or religious claims. The app's no-animal rule remains absolute: if a reference example contains an animal, borrow only its broad pacing/structure and replace the animal premise with original human/child-centered characters and events.  USER TOPIC (highest priority, must be followed in every option): "${topic}". CATEGORY: "${category}". CONTENT FORMAT: "${format}". HARD RULE: every one of the THREE stories must clearly and substantially teach, explore or dramatize the exact user topic. Do not substitute a generic friendship, lost-toy, rain, garden, school or unrelated moral story. Do not merely mention the topic once; it must drive the plot, scenes, dialogue and ending of each option. If CATEGORY is Islamic and the topic concerns Allah or Islam, keep every option explicitly Islamic and accurate. For a topic about Allah’s 99 Names, each option must be about learning and understanding the Asma ul Husna: introduce selected names, explain their simple child-friendly meanings accurately, and show a respectful everyday example of the meaning. Do not invent divine attributes, religious rulings, Quran verses or Hadith. Create THREE genuinely different plots, settings and endings while keeping the requested topic central throughout. Do not ask the user for more details. Write all story content, headings, scene directions and dialogue in ${language}. The four recurring child characters must keep their names Hania, Ammar Khan, Safwan and Zaidan, but their roles, outfits, props and actions may change naturally to fit the topic. Never include animals of any kind in any story option, scene, illustration direction, sound cue or video prompt, even if the topic mentions animals; ask for a human-centered alternative when the topic cannot be followed without animals. Do not add unrelated main characters. Automatically invent a fitting location, time of day, season/weather, clothing, props, ambience, sound effects and music cues from the topic. At the very start of every scene heading, include exactly one environment emoji chosen to match that scene: 🏫 school, 🌲 forest, 🌊 sea/beach, ❄️ snowy mountain, 🚀 space, 🌧️ rain/storm, 🌙 night, 🏠 home, 🏙️ city, 🌳 garden. Make every scene filmable as a high-quality, realistic-feeling 3D animated scene: detailed environment, weather, character positions and movement, expressive faces, camera shot/movement, ambient sound/effect and transition. Do not use any narrator or voice-over. Spoken dialogue MUST be on separate lines, each prefixed with exactly one of these speaker labels: Hania:, Ammar Khan:, Safwan:, Zaidan:. Include dialogue for the child visibly performing the action. Keep spoken dialogue separate from scene descriptions and sound cues. Children must sound like children in the intended performance; never write grandmotherly storytelling prose. For duas, preserve verified exact Arabic wording and mark the passage [VERIFIED DUA — DO NOT PARAPHRASE]; if the exact source wording is uncertain, write [DUA REQUIRES VERIFIED SOURCE] and do not invent a replacement. Keep character appearance consistent within each option. Use lively child-friendly dialogue and a satisfying positive ending. For ${kind}, create 8-10 concise but fully staged scenes per option; for Shorts create 3-4 scenes. Before returning, check each story against the exact user topic and discard/rewrite any option that could fit a different unrelated topic. Return exactly THREE options separated by these exact markers on their own lines: ===OPTION 1===, ===OPTION 2===, ===OPTION 3===. Give each option its own title. Do not include an introduction or commentary.`;
- window.AndroidTTS.generateStory(strictPrompt(prompt));
-}
-
-window.storyPreviewQueue=[];window.storyPreviewCurrent=-1;window.storyPreviewBusy=false;
-window.startStoryPreviews=function(){
- if(!window.pendingStoryOptions||window.pendingStoryOptions.length!==3){$('previewStatus').textContent='Three story options are required.';return;}
- if(!window.AndroidTTS||!window.AndroidTTS.createVideo){$('previewStatus').textContent='Video previews require the installed Android app.';return;}
- window.storyPreviewQueue=window.pendingStoryOptions.map((story,index)=>({story,index}));
- window.storyPreviewCurrent=-1;window.storyPreviewBusy=true;
- $('previewStatus').textContent=currentStoryLanguage()==='ur'?'تین مختصر ویڈیو پریویوز تیار ہو رہے ہیں…':'तीन छोटे वीडियो प्रीव्यू तैयार हो रहे हैं…';
- createNextStoryPreview();
-};
-function createNextStoryPreview(){
- window.storyPreviewCurrent++;
- if(window.storyPreviewCurrent>=window.storyPreviewQueue.length){
-  window.storyPreviewBusy=false;
-  $('previewStatus').textContent=currentStoryLanguage()==='ur'?'تینوں ویڈیو پریویوز تیار ہو گئے۔ اب ایک کہانی منتخب کریں۔':'तीनों वीडियो प्रीव्यू तैयार हैं। अब एक कहानी चुनें।';
-  return;
- }
- const item=window.storyPreviewQueue[window.storyPreviewCurrent];
- const blocks=item.story.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean);
- const sceneHead=/^(?:🏫|🌲|🌊|❄️|🚀|🌧️|🌙|🏠|🏙️|🌳)/u;
- let scenes=blocks.filter(x=>sceneHead.test(x));
- if(scenes.length<2){
-  const byHeading=item.story.split(/\\n(?=\\s*(?:🏫|🌲|🌊|❄️|🚀|🌧️|🌙|🏠|🏙️|🌳))/u).map(x=>x.trim()).filter(x=>sceneHead.test(x));
-  if(byHeading.length)scenes=byHeading;
- }
- scenes=scenes.slice(0,2);
- if(!scenes.length){$('storyPreview'+item.index).textContent=currentStoryLanguage()==='ur'?'اس کہانی میں ویڈیو کے قابل واضح مناظر نہیں ملے۔':'इस कहानी में वीडियो के लिए स्पष्ट दृश्य नहीं मिले।';createNextStoryPreview();return;}
- $('previewStatus').textContent=(currentStoryLanguage()==='ur'?'پریویو ':'Preview ')+(item.index+1)+' / 3 — Preparing video…';
- window.AndroidTTS.createVideo('Preview '+(item.index+1)+' | '+$('kind').value,scenes.join('\n\n'));
-}
-
-function showChosenStory(text,index){
- const lang=currentStoryLanguage(),topic=$('topic').value.trim();
- const titleMatch=text.match(/(?:عنوان|शीर्षक)\s*[:：]\s*([^\n]+)/);
- const title=titleMatch?titleMatch[1].trim():(topic|| (lang==='ur'?'نئی کہانی':'नई कहानी'));
- const obj={id:'script_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),title:title+' | SAFWAN KIDS',kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:lang,source:'Gemini AI',option:index+1,topic:topic};
- window.currentStory=obj;
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(obj.title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">Save Script</button><button class="btn alt" onclick="copyText()">Copy</button><button class="btn alt" onclick="speakStory()">🔊 Play Voice</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 Create MP4 Video</button></div><span id="videoStatus" class="muted"></span></div>';
- $('aiStatus').textContent=lang==='ur'?'منتخب کہانی تیار ہے۔ محفوظ کریں یا ویڈیو بنائیں۔':'चुनी हुई कहानी तैयार है। सेव करें या वीडियो बनाएँ।';
-}
-window.chooseStoryOption=function(index){
- const options=window.pendingStoryOptions||[];
- if(!options[index])return;
- showChosenStory(options[index],index);
-};
-window.onGeminiStory=function(text){
- const lang=currentStoryLanguage();
- const letters=(text.match(/\p{L}/gu)||[]).length;
- const nativeLetters=(text.match(lang==='ur'?/[\u0600-\u06FF]/g:/[\u0900-\u097F]/g)||[]).length;
- if(letters>40&&nativeLetters/letters<0.55){
-  if(!window.languageRetryDone){window.languageRetryDone=true;$('aiStatus').textContent='Correcting the story language…';const target=lang==='ur'?'Urdu in Urdu Arabic script':'Hindi in Devanagari script';window.AndroidTTS.generateStory('Rewrite all three story options below in '+target+'. Keep the exact ===OPTION 1===, ===OPTION 2=== and ===OPTION 3=== separators. Translate every heading, scene direction, narration and dialogue; do not use English or Roman text except those exact separators. Return only the three options.\n\n'+text);return;}
-  window.languageRetryDone=false;$('aiStatus').textContent='The stories were not returned in the selected Urdu/Hindi script. Please try again.';return;
- }
- window.languageRetryDone=false;
- if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text};$('novelPreview').innerHTML='<div class="panel"><h3>Episode '+p.number+' — Preview</h3><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">Save Episode</button><button class="btn alt" onclick="speakNovelPart()">🔊 Play Voice</button></div></div>';$('novelStatus').textContent='Episode ready. Review it before saving.';return;}
- const chunks=text.split(/===\s*OPTION\s*[123]\s*===/i).map(x=>x.trim()).filter(Boolean);
- const options=chunks.length>=2?chunks.slice(0,3):[text.trim()];
- if(options.length!==3){
-  if(!window.storyTopicRetryDone){
-   window.storyTopicRetryDone=true;
-   $('aiStatus').textContent=lang==='ur'?'تینوں کہانیوں کی تصحیح ہو رہی ہے…':'तीनों कहानियों को ठीक किया जा रहा है…';
-   const target=lang==='ur'?'Urdu in Urdu script only':'Hindi in Devanagari script only';
-   window.AndroidTTS.generateStory(strictPrompt('STRICT REPAIR: The previous response did not contain exactly THREE complete story options. Recreate the response from scratch for the exact user topic "'+$('topic').value.trim()+'", category "'+$('category').value+'", format "'+$('contentFormat').value+'", and requested type "'+$('kind').value+'". Write in '+target+'. Preserve Hania, Ammar Khan, Safwan and Zaidan. Return exactly three complete, genuinely different stories, each with its own title and fully staged scenes. Use exactly these separators on their own lines: ===OPTION 1===, ===OPTION 2===, ===OPTION 3===. Do not return one or two options, summaries, or commentary.'));
-   return;
-  }
-  window.storyTopicRetryDone=false;
-  $('aiStatus').textContent=lang==='ur'?'AI نے تین مکمل کہانیاں نہیں دیں۔ براہِ کرم دوبارہ کوشش کریں۔':'AI ने तीन पूरी कहानियाँ नहीं दीं। कृपया फिर कोशिश करें।';
-  return;
- }
- window.storyTopicRetryDone=false;
- window.pendingStoryOptions=options;
- const labels=lang==='ur'?['پہلی کہانی','دوسری کہانی','تیسری کہانی']:['पहली कहानी','दूसरी कहानी','तीसरी कहानी'];
- $('output').innerHTML='<div class="panel"><p class="notice">'+(lang==='ur'?'پہلے تینوں کہانیوں کی مختصر متحرک ویڈیو جھلکیاں بنائیں، پھر اپنی پسند منتخب کریں۔':'पहले तीनों कहानियों के छोटे एनिमेटेड वीडियो प्रीव्यू बनाएँ, फिर अपनी पसंद चुनें।')+'</p><button class="btn" onclick="startStoryPreviews()">'+(lang==='ur'?'🎬 تینوں ویڈیو پریویوز بنائیں':'🎬 तीनों वीडियो प्रीव्यू बनाएँ')+'</button><span id="previewStatus" class="muted"></span></div><div id="storyPreviewCards"></div>'+options.map((story,i)=>'<div class="story"><h4>'+labels[i]+'</h4><p>'+escapeHtml(story.slice(0,1100))+(story.length>1100?'…':'')+'</p><div id="storyPreview'+i+'"></div><button class="btn" onclick="chooseStoryOption('+i+')">'+(lang==='ur'?'یہ کہانی منتخب کریں':'यह कहानी चुनें')+'</button></div>').join('');
- $('aiStatus').textContent=lang==='ur'?'تین الگ کہانیاں تیار ہیں۔ اب ان کے ویڈیو پریویوز بنائیں۔':'तीन अलग कहानियाँ तैयार हैं। अब उनके वीडियो प्रीव्यू बनाएँ।';
-};
-window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='Episode generation failed: '+message;}else $('aiStatus').textContent='AI error: '+message;};
-
-function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,window.currentStory.language||currentStoryLanguage());}else{alert('Voice playback is available in the Android app.');}}
-function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
-function createStoryVideo(){
- if(!window.currentStory){alert('Generate a script first.');return}
- if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
- $('videoStatus').textContent='Preparing video…';
- window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text);
-}
-window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
-window.onTtsError=function(message){const el=$('aiStatus');if(el)el.textContent=message||'The selected Urdu/Hindi voice is not installed. Install the matching Android text-to-speech voice in Android settings and try again.';};
-window.onVideoReady=function(result){
- let videoData={};
- try{videoData=typeof result==='string'?JSON.parse(result):result||{};}catch(e){videoData={playbackUri:String(result||'')};}
- const safe=String(videoData.playbackUri||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
- const player=(maxHeight)=>'<video controls playsinline preload="auto" style="display:block;width:100%;max-height:'+maxHeight+';margin:10px 0;border-radius:14px;background:#000" src="'+safe+'" onloadedmetadata="this.dataset.ready=\'1\'" onerror="this.insertAdjacentHTML(\'afterend\',\'<p class=\\\'notice\\\'>Video file is saved, but this player could not open it. Open it from Gallery → Movies → SAFWAN KIDS.</p>\')"></video>';
- window.lastCreatedVideo=videoData;
- if(window.storyPreviewBusy&&window.storyPreviewCurrent>=0&&window.storyPreviewCurrent<window.storyPreviewQueue.length){
-  const item=window.storyPreviewQueue[window.storyPreviewCurrent],slot=$('storyPreview'+item.index);
-  if(slot)slot.innerHTML=player('42vh')+'<span class="muted">Preview saved to Gallery ✓</span>';
-  createNextStoryPreview();return;
- }
- const el=$('videoStatus');if(el){el.style.display='block';el.innerHTML='Video saved to Gallery ✓'+player('65vh')+'<div class="row"><button class="btn" onclick="downloadCreatedVideo()">⬇ Download</button><button class="btn alt" onclick="shareCreatedVideo()">↗ Share</button></div><span id="videoActionStatus" class="muted"></span>';}
-};
-function downloadCreatedVideo(){if(window.AndroidTTS&&AndroidTTS.downloadLastVideo)AndroidTTS.downloadLastVideo();else if($('videoActionStatus'))$('videoActionStatus').textContent='Download is available in the Android app.';}
-function shareCreatedVideo(){if(window.AndroidTTS&&AndroidTTS.shareLastVideo)AndroidTTS.shareLastVideo();else if($('videoActionStatus'))$('videoActionStatus').textContent='Share is available in the Android app.';}
-window.onVideoDownloadResult=function(message){const e=$('videoActionStatus');if(e)e.textContent=message||'Video saved.';};
-window.onVideoActionError=function(message){const e=$('videoActionStatus');if(e)e.textContent=message||'Video action failed.';};
-window.onVideoError=function(message){
- if(window.storyPreviewBusy&&window.storyPreviewCurrent>=0&&window.storyPreviewCurrent<window.storyPreviewQueue.length){
-  const item=window.storyPreviewQueue[window.storyPreviewCurrent],slot=$('storyPreview'+item.index);
-  if(slot)slot.textContent='Preview failed: '+(message||'Video creation failed');
-  createNextStoryPreview();return;
- }
- const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');
-};
-
-let publishingQueue=loadStoredArray('sk_publish_queue');
-function renderPublishingScripts(){const e=$('pubScript');if(!e)return;const old=e.value;e.innerHTML='<option value="">Select a script</option>'+saved.map(x=>'<option value="'+escapeHtml(x.id||'')+'">'+escapeHtml(x.title||'Untitled')+'</option>').join('');if(saved.some(x=>x.id===old))e.value=old;}
-function renderPublishingQueue(){const e=$('pubQueue');if(!e)return;e.innerHTML=publishingQueue.length?publishingQueue.slice().reverse().map(q=>'<div class="story"><h4>'+escapeHtml(q.title)+'</h4><p>'+escapeHtml(q.category)+' • '+escapeHtml(q.createdAt)+'</p><p class="notice">Platforms: '+escapeHtml(q.platforms.join(', '))+' — Status: Connection required</p></div>').join(''):'<div class="panel muted">No publishing plans yet.</div>';}
-function preparePublishingPlan(){const sid=$('pubScript').value;const item=saved.find(x=>x.id===sid);const title=$('pubTitle').value.trim()||(item&&item.title)||'';const audience=$('pubAudience').value;const platforms=[];if($('pubYoutube').checked)platforms.push('YouTube');if($('pubFacebook').checked)platforms.push('Facebook');if($('pubInstagram').checked)platforms.push('Instagram');if(!item||!title||!audience||!platforms.length){$('pubStatus').textContent='اسکرپٹ، Title، درست audience اور کم از کم ایک پلیٹ فارم منتخب کریں۔';return;}if(publishingQueue.some(q=>q.scriptId===sid&&q.status!=='published')){$('pubStatus').textContent='This script is already in the publishing queue.';return;}const category=$('pubCategory').value;publishingQueue.push({id:'pub_'+Date.now(),scriptId:sid,title,caption:$('pubCaption').value.trim(),category,audience,playlistRule:category+' playlist',platforms,createdAt:new Date().toLocaleString(),status:'credentials_pending'});localStorage.setItem('sk_publish_queue',JSON.stringify(publishingQueue));$('pubStatus').textContent='Plan saved; the video has not been uploaded. Account connection is still required.';renderPublishingQueue();}
-function restoreLanguage(){setLanguage('en');const l=currentStoryLanguage();if($('storyLanguage'))$('storyLanguage').value=l;}
-
-restoreLanguage();renderNovelList();renderUploadScriptOptions();
+function esc(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const langs={urdu:{title:'اردو',digits:'۰۱۲۳۴۵۶۷۸۹'},hindi:{title:'हिंदी',digits:'०१२३४५६७८९'},english:{title:'English',digits:'0123456789'}};
+function localNum(n,l){return String(n).replace(/[0-9]/g,c=>langs[l].digits[+c]);}
+function counting(l){countLang=l;countPart=0;document.getElementById('countPanel').classList.remove('hidden');renderCount();}
+function renderCount(){const host=document.getElementById('countParts');host.innerHTML=Array.from({length:10},(_,i)=>'<button onclick="countPart='+i+';renderCount()">'+localNum(i*10+1,countLang)+' – '+localNum(i*10+10,countLang)+'</button>').join('');const start=countPart*10+1;document.getElementById('countNumbers').textContent=Array.from({length:10},(_,i)=>localNum(start+i,countLang)).join('　');}
+renderLibrary();
 </script></body></html>
