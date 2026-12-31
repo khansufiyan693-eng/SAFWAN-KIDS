@@ -192,7 +192,8 @@ function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
  if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
  $('videoStatus').textContent='Preparing video…';
- const length=parseInt(($('videoLength')||{}).value||'180',10);\n window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text,length);
+ const length=parseInt(window.currentStory.durationSeconds||$('storyDuration').value||'180',10);
+ window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text,length);
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
 window.onVideoReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');};
