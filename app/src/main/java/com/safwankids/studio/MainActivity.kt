@@ -167,7 +167,7 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface
-        fun createVideo(title: String, script: String) {
+        fun createVideo(title: String, script: String, durationSeconds: Int) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
                 return
@@ -180,7 +180,7 @@ class MainActivity : Activity() {
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
-                    renderMp4(temp, safeTitle, scenes)
+                    renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(30, 600))
                     val savedUri = copyToGallery(temp, safeTitle)
                     jsCallback("onVideoReady", "\"${savedUri}\"")
                 } catch (e: Exception) {
@@ -192,7 +192,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderMp4(file: File, title: String, scenes: List<String>) {
+    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
         try {
@@ -207,7 +207,7 @@ class MainActivity : Activity() {
             surface = recorder.surface
             recorder.start()
             val total = scenes.size + 1
-            val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
+            val sceneSeconds = maxOf(4, (targetSeconds - 2) / scenes.size)
             val frameMs = 1000L / 15L
             for (index in 0 until total) {
                 val text = if (index == 0) title else scenes[index - 1]
