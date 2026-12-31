@@ -19,7 +19,7 @@
 <div class="section-title"><h3>مرکزی کردار</h3></div><div class="row"><span class="chip">🌸 ہانیہ</span><span class="chip">🧒 عمار خان</span><span class="chip">👶 سفوان</span><span class="chip">🧒 زیدان</span></div>
 </section>
 <section id="scripts" class="page"><div class="section-title"><h3>🎬 اسکرپٹ اسٹوڈیو</h3></div>
-<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>زمرہ</label><select id="category" class="field"><option>Adventure</option><option>اسلامی</option><option>Learning</option><option>Bedtime</option></select><label>کردار</label><div class="row"><span class="chip">ہانیہ</span><span class="chip">عمار خان</span><span class="chip">سفوان</span><span class="chip">زیدان</span></div><div class="row"><button class="btn" onclick="makeStory()">ٹیمپلیٹ اسکرپٹ</button><button class="btn alt" onclick="generateAIStory()">✨ AI کہانی بنائیں</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
+<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>زمرہ</label><select id="category" class="field"><option>Adventure</option><option>اسلامی</option><option>Learning</option><option>Bedtime</option></select><label>ویڈیو کی لمبائی</label><select id="storyDuration" class="field"><option value="180">3 منٹ</option><option value="120">2 منٹ</option></select><label>کردار</label><div class="row"><span class="chip">ہانیہ</span><span class="chip">عمار خان</span><span class="chip">سفوان</span><span class="chip">زیدان</span></div><div class="row"><button class="btn" onclick="makeStory()">ٹیمپلیٹ اسکرپٹ</button><button class="btn alt" onclick="generateAIStory()">✨ AI کہانی بنائیں</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
 <section id="novel" class="page">
 <div class="hero"><h2>📖 ناول اسٹوڈیو</h2><p>ہر قسط میں نیا راز، جذباتی موڑ اور آخر میں ایسا سوال کہ دل کرے: اب آگے کیا ہوگا؟</p></div>
 <div class="panel"><label>ناول کا نام</label><input id="novelTitle" class="field" placeholder="مثلاً آخری دروازہ"><label>کہانی کا انداز</label><select id="novelGenre" class="field"><option>Suspense Mystery</option><option>Family Drama</option><option>Adventure Thriller</option><option>Social Mystery</option><option>Fantasy</option></select><label>کہانی کا بنیادی خیال</label><textarea id="novelPremise" class="field" placeholder="ایک پرانا خط، ایک گمشدہ شخص، یا کوئی پوشیدہ راز…"></textarea><button class="btn" onclick="startNovel()">ناول بنائیں</button></div>
@@ -152,20 +152,38 @@ function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'te
 function generateAIStory(){
  const lang=currentAppLanguage(),topic=$('topic').value.trim()||'دوستی، ایمانداری اور مدد';
  const kind=$('kind').value,category=$('category').value;
+ const duration=parseInt($('storyDuration').value||'180',10),count=duration/10;
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI کہانی Android ایپ میں دستیاب ہے۔';return;}
- $('aiStatus').textContent='AI کہانی تیار ہو رہی ہے…';
- const language=lang==='ur'?'اردو':lang==='hi'?'Hindi':'English';
- const prompt='Write an original child-safe '+kind+' story for a children YouTube channel SAFWAN KIDS. Language: '+language+'. Topic: '+topic+'. Category: '+category+'. Main characters must be Hania, Ammar Khan, Safwan and Zaidan. Create a coherent story with vivid scene-by-scene narration, dialogue assigned to characters, a positive age-appropriate lesson, and a short closing call to action. For Long Video make 8-10 scenes; for Shorts make 3-4 scenes. Return only the ready-to-narrate script with clear scene headings. Avoid copyrighted characters, songs, and imitation of existing franchises.';
+ $('aiStatus').textContent='AI تین الگ کہانیاں تیار کر رہا ہے…';
+ const language=lang==='ur'?'روانی والی اردو':lang==='hi'?'سادہ بچوں کی हिंदी':'natural child-friendly English';
+ const prompt='Return ONLY valid JSON, no markdown. Create exactly 3 genuinely different original child-safe animated story options for SAFWAN KIDS. Language: '+language+'. Topic: '+topic+'. Mood/category: '+category+'. Output type: '+kind+'. Target duration: '+duration+' seconds. Each option must contain title, synopsis, and exactly '+count+' scenes. Every scene object must contain visual (specific filmable visual action, setting, camera and expression), narration (short spoken narration), and dialogue (array of objects with speaker and line; use character names Hania, Ammar Khan, Safwan, Zaidan consistently; each character speaks their own dialogue). Make the three plots and endings meaningfully different, with a clear beginning, problem, attempts, climax and satisfying ending. Maintain consistent character appearance and age across every scene. Child-safe, warm, funny and emotionally engaging. No generic repeated scenes. Include natural Urdu wording when Urdu is selected. JSON schema: {"stories":[{"title":"...","synopsis":"...","scenes":[{"visual":"...","narration":"...","dialogue":[{"speaker":"Hania","line":"..."}]}]}]}. Do not add fields.';
  window.AndroidTTS.generateStory(prompt);
 }
-window.onGeminiStory=function(text){
- if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text};$('novelPreview').innerHTML='<div class="panel"><h3>قسط '+p.number+' — پیش منظر</h3><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">قسط محفوظ کریں</button><button class="btn alt" onclick="speakNovelPart()">🔊 سنیں</button></div></div>';$('novelStatus').textContent='قسط تیار ہے؛ محفوظ کرنے سے پہلے سنیں یا پڑھیں۔';return;}
- const title=($('topic').value.trim()||'SAFWAN KIDS Story')+' | SAFWAN KIDS';
- const obj={title,kind:$('kind').value,cat:$('category').value,text:text,date:new Date().toLocaleString(),language:currentAppLanguage(),source:'Gemini AI'};
- window.currentStory=obj;
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(title)+'</h4><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><select id="videoLength" class="field" aria-label="ویڈیو کی لمبائی"><option value="180">3 منٹ کی ویڈیو</option><option value="600">10 منٹ کی ویڈیو</option></select><button class="btn" onclick="createStoryVideo()">🎞 MP4 ویڈیو بنائیں</button></div></div>';
- $('aiStatus').textContent='AI اسکرپٹ تیار ہوگیا ✓';
+window.onGeminiStory=function(raw){
+ if(window.pendingNovelGeneration){const p=window.pendingNovelGeneration;window.pendingNovelGeneration=null;window.pendingNovelPreview={id:p.id,number:p.number,text:raw};$('novelPreview').innerHTML='<div class="panel"><h3>قسط '+p.number+' — پیش منظر</h3><p>'+escapeHtml(raw)+'</p><div class="row"><button class="btn" onclick="saveNovelPart()">قسط محفوظ کریں</button><button class="btn alt" onclick="speakNovelPart()">🔊 سنیں</button></div></div>';$('novelStatus').textContent='قسط تیار ہے؛ محفوظ کرنے سے پہلے سنیں یا پڑھیں۔';return;}
+ try{
+  const cleaned=raw.replace(/^﻿/,'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+  const data=JSON.parse(cleaned),options=Array.isArray(data.stories)?data.stories:[];
+  if(options.length<2)throw new Error('AI نے کم کہانیوں کے آپشن دیے؛ دوبارہ کوشش کریں۔');
+  const duration=parseInt($('storyDuration').value||'180',10),expected=duration/10;
+  if(options.some(o=>!o.title||!Array.isArray(o.scenes)||o.scenes.length!==expected))throw new Error('کہانی کے مناظر مکمل نہیں بنے؛ دوبارہ Generate دبائیں۔');
+  window.pendingStoryOptions=options;window.pendingStoryDuration=duration;
+  $('output').innerHTML='<div class="panel"><h3>اپنی پسند کی کہانی منتخب کریں</h3>'+options.map((o,i)=>'<div class="story"><h4>'+escapeHtml(o.title)+'</h4><p>'+escapeHtml(o.synopsis||'')+'</p><span class="chip">'+o.scenes.length+' مناظر • '+duration/60+' منٹ</span><button class="btn" onclick="chooseStoryOption('+i+')">یہ کہانی منتخب کریں</button></div>').join('')+'</div>';
+  $('aiStatus').textContent='تین الگ کہانیاں تیار ہیں ✓';
+ }catch(e){$('aiStatus').textContent='AI جواب مکمل نہیں تھا: '+(e.message||'دوبارہ کوشش کریں');}
 };
+function chooseStoryOption(index){
+ const option=(window.pendingStoryOptions||[])[index];if(!option)return;
+ const scenes=option.scenes.map((scene,i)=>{
+  const lines=['منظر '+(i+1)+': '+scene.visual,'راوی: '+(scene.narration||'')];
+  (scene.dialogue||[]).forEach(d=>lines.push((d.speaker||'کردار')+': '+(d.line||'')));
+  return lines.join('\n');
+ });
+ const text=scenes.join('\n\n');
+ window.currentStory={title:option.title,kind:$('kind').value,cat:$('category').value,text,date:new Date().toLocaleString(),language:currentAppLanguage(),source:'Gemini AI',durationSeconds:window.pendingStoryDuration,scenes:option.scenes};
+ $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 مکمل MP4 ویڈیو بنائیں</button><span id="videoStatus" class="muted"></span></div></div>';
+ $('aiStatus').textContent='منتخب کہانی مکمل اسکرپٹ کے ساتھ تیار ہے ✓';
+}
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='قسط بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
 
 function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,currentAppLanguage());}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
