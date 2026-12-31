@@ -13,3 +13,5 @@ Validation:
 - YouTube OAuth/direct upload is not included in this release.
 
 - Current export resolution remains HD 720p at 15 fps; Full HD 1080p is not claimed or enabled until device encoder stride handling and phone testing are complete.
+
+Release workflow policy: regular branch pushes and pull requests run validation/build checks only. Publishing a new public release requires a version tag (for example, v1.4.15), preventing repeated attempts to overwrite an existing release.
