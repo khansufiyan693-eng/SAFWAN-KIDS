@@ -1112,9 +1112,12 @@ class MainActivity : Activity() {
         val bitRate = 2_500_000
         val mime = MediaFormat.MIMETYPE_VIDEO_AVC
         val codecInfo = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
-            info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } &&
-                info.getCapabilitiesForType(mime).colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
-        } ?: throw IllegalStateException("This phone does not provide a compatible H.264 video encoder.")
+            if (!info.isEncoder || info.supportedTypes.none { it.equals(mime, true) }) return@firstOrNull false
+            val caps = info.getCapabilitiesForType(mime)
+            val videoCaps = caps.videoCapabilities
+            caps.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar) &&
+                videoCaps.areSizeAndRateSupported(width, height, fps.toDouble())
+        } ?: throw IllegalStateException("اس فون کا H.264 encoder منتخب ویڈیو سائز یا رفتار کو سپورٹ نہیں کرتا۔")
         val codec = MediaCodec.createByCodecName(codecInfo.name)
         val format = MediaFormat.createVideoFormat(mime, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
@@ -1166,6 +1169,15 @@ class MainActivity : Activity() {
                 }
             }
         }
+        fun acquireInputBuffer(): Int {
+            val deadline = System.currentTimeMillis() + 15_000L
+            while (System.currentTimeMillis() < deadline) {
+                val index = codec.dequeueInputBuffer(250_000)
+                if (index >= 0) return index
+                drain(false)
+            }
+            throw IllegalStateException("ویڈیو encoder نے 15 سیکنڈ میں اگلا فریم تیار نہیں کیا۔ فون میں جگہ خالی کرکے دوبارہ کوشش کریں۔")
+        }
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
@@ -1175,8 +1187,7 @@ class MainActivity : Activity() {
                 val localFrame = if (sceneIndex == 0) frameNumber else ((seconds - 2) % sceneSeconds) * fps + frameNumber % fps
                 val frameText = if (sceneIndex == 0) title else scenes[sceneIndex - 1]
                 drawStoryFrame(canvas, renderer, frameText, sceneIndex, localFrame, total, language)
-                val inputIndex = codec.dequeueInputBuffer(10_000)
-                if (inputIndex < 0) throw IllegalStateException("Video encoder input queue timed out.")
+                val inputIndex = acquireInputBuffer()
                 val input = codec.getInputBuffer(inputIndex)
                     ?: throw IllegalStateException("Video encoder input buffer is unavailable.")
                 input.clear()
@@ -1187,8 +1198,8 @@ class MainActivity : Activity() {
                 drain(false)
                 if (frameNumber % fps == 0) jsCallback("onVideoProgress", "${(frameNumber * 100 / frameCount)}")
             }
-            val eosInput = codec.dequeueInputBuffer(10_000)
-            if (eosInput >= 0) codec.queueInputBuffer(eosInput, 0, 0, frameCount * 1_000_000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            val eosInput = acquireInputBuffer()
+            codec.queueInputBuffer(eosInput, 0, 0, frameCount * 1_000_000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             drain(true)
             if (!muxerStarted || audioTrackIndex < 0) throw IllegalStateException("The video or narration encoder did not produce an MP4 track.")
             val audioInfo = MediaCodec.BufferInfo()
