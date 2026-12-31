@@ -45,3 +45,14 @@ OAuth client secrets and refresh tokens must not be embedded in the APK or expos
 ## Current implementation boundary
 
 The current app already has local scripts, an upload history record, video rendering, Gallery export/share, and a draft publishing queue. It does not yet have a completed-video asset catalogue or working YouTube/Facebook/Instagram OAuth upload APIs. The first code change adds the four-collection library screen, counting-part structure, local catalogue persistence, and inclusion of catalogue records in encrypted backup/restore. It does not create actual finished MP4 stories or perform social-platform uploads.
+
+
+## Production priority and distinct formats (31 December 2026)
+
+- Phase 1 is long-form production: target 1,000 original long videos before starting short-video production.
+- Long Videos are split into three distinct collections: Stories, Nazms (children's poems), and Naats. Do not collapse these into one mixed category.
+- Long story episodes target 2–3 minutes each, with a complete beginning, middle and satisfying ending. Keep the children visibly acting, laughing, playing and speaking their own dialogue.
+- Nazms use original rhythmic poetry, music and visual staging designed for that format. Naats use respectful devotional presentation and verified religious wording; never invent sacred text or claim unverified recitation is accurate.
+- Shorts are a later, separate production phase. A Short must not be a clipped, cropped, summarized, sped-up or shortened version of any Long Video. It must have its own original premise, hook, scene sequence, dialogue, visual rhythm, framing and ending.
+- Current app UI now expresses this order and the three long-video collections. The target is a production goal, not a claim that 1,000 finished video files exist. Only validated MP4 assets count as finished videos.
+- HD realistic-feeling 3D remains a quality target. Do not describe the existing procedural low-poly renderer as photorealistic or professionally rigged; verify real rendered samples before claiming that quality has been achieved.
