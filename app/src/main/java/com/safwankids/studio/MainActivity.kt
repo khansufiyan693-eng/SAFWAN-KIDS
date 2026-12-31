@@ -85,7 +85,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class MainActivity : Activity() {
-    private val currentVersionName = "1.4.12"
+    private val currentVersionName = "1.4.13"
     private lateinit var web: WebView
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
@@ -103,6 +103,10 @@ class MainActivity : Activity() {
     private var pendingImportPassword: String? = null
     private var updateDownloadId: Long = -1L
     private val requestInstallUpdate = 1403
+    private val requestExportVideo = 7103
+    @Volatile private var lastVideoFile: File? = null
+    @Volatile private var lastVideoGalleryUri: Uri? = null
+    private var pendingVideoExportFile: File? = null
     private var updateReceiverRegistered = false
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -705,6 +709,42 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface
+        fun shareLastVideo() {
+            runOnUiThread {
+                try {
+                    val uri = lastVideoGalleryUri ?: throw IllegalStateException("پہلے ویڈیو بنائیں۔")
+                    if (uri.scheme != "content") throw IllegalStateException("اس Android ورژن پر Share دستیاب نہیں؛ ویڈیو Gallery سے شیئر کریں۔")
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "video/mp4"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newUri(contentResolver, "SAFWAN KIDS video", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, "Share SAFWAN KIDS video"))
+                } catch (e: Exception) {
+                    jsCallback("onVideoActionError", JSONObject.quote(e.message ?: "ویڈیو شیئر نہیں ہو سکی۔"))
+                }
+            }
+        }
+        @JavascriptInterface
+        fun downloadLastVideo() {
+            runOnUiThread {
+                try {
+                    val source = lastVideoFile?.takeIf { it.exists() } ?: throw IllegalStateException("پہلے ویڈیو بنائیں۔")
+                    pendingVideoExportFile = source
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "video/mp4"
+                        putExtra(Intent.EXTRA_TITLE, source.name)
+                    }
+                    startActivityForResult(intent, requestExportVideo)
+                } catch (e: Exception) {
+                    pendingVideoExportFile = null
+                    jsCallback("onVideoActionError", JSONObject.quote(e.message ?: "ویڈیو ڈاؤن لوڈ نہیں ہو سکی۔"))
+                }
+            }
+        }
+        @JavascriptInterface
         fun createVideo(title: String, script: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
@@ -720,9 +760,16 @@ class MainActivity : Activity() {
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
                     val videoLanguage = when { script.any { it in '\u0600'..'\u06FF' } -> "ur"; script.any { it in '\u0900'..'\u097F' } -> "hi"; else -> "en" }
                     renderMp4(temp, safeTitle, scenes, videoLanguage)
-                    val savedUri = copyToGallery(temp, safeTitle)
+                    val galleryUri = copyToGallery(temp, safeTitle)
+                    lastVideoFile = temp
+                    lastVideoGalleryUri = galleryUri
                     videoBusy.set(false)
-                    jsCallback("onVideoReady", "\"${savedUri}\"")
+                    val playbackUri = Uri.fromFile(temp).toString()
+                    val payload = JSONObject()
+                        .put("playbackUri", playbackUri)
+                        .put("galleryUri", galleryUri?.toString() ?: "")
+                        .put("title", safeTitle)
+                    jsCallback("onVideoReady", payload.toString())
                 } catch (e: Exception) {
                     videoBusy.set(false)
                     jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -1250,8 +1297,8 @@ class MainActivity : Activity() {
         c.restore()
     }
 
-    private fun copyToGallery(source: File, title: String): String {
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
+    private fun copyToGallery(source: File, title: String): Uri? {
+        if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -1261,16 +1308,19 @@ class MainActivity : Activity() {
             }
             val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("Could not save video to Gallery.")
-            contentResolver.openOutputStream(uri)?.use { out -> FileInputStream(source).use { it.copyTo(out) } }
-                ?: throw IllegalStateException("Could not write video to Gallery.")
-            values.clear()
-            values.put(MediaStore.Video.Media.IS_PENDING, 0)
-            contentResolver.update(uri, values, null, null)
-            // Keep the app-private source copy for reliable in-WebView playback; the Gallery copy is separate.
-            return Uri.fromFile(source).toString()
+            try {
+                contentResolver.openOutputStream(uri)?.use { out -> FileInputStream(source).use { it.copyTo(out) } }
+                    ?: throw IllegalStateException("Could not write video to Gallery.")
+                val published = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                contentResolver.update(uri, published, null, null)
+                return uri
+            } catch (e: Exception) {
+                contentResolver.delete(uri, null, null)
+                throw e
+            }
         }
         MediaScannerConnection.scanFile(this, arrayOf(source.absolutePath), arrayOf("video/mp4"), null)
-        return Uri.fromFile(source).toString()
+        return Uri.fromFile(source)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1327,6 +1377,11 @@ class MainActivity : Activity() {
             return
         }
         if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode == requestExportVideo) {
+                pendingVideoExportFile = null
+                jsCallback("onVideoDownloadResult", JSONObject.quote("ویڈیو محفوظ کرنے کا عمل منسوخ ہوگیا۔"))
+                return
+            }
             if (requestCode == requestExportBackup || requestCode == requestImportBackup) {
                 pendingBackupJson = null; pendingBackupPassword = null; pendingImportPassword = null
                 jsCallback("onBackupCancelled", "true")
@@ -1336,6 +1391,15 @@ class MainActivity : Activity() {
         val uri = data.data!!
         try {
             when (requestCode) {
+                requestExportVideo -> {
+                    val source = pendingVideoExportFile?.takeIf { it.exists() }
+                        ?: throw IllegalStateException("ویڈیو فائل دستیاب نہیں۔ دوبارہ ویڈیو بنائیں۔")
+                    pendingVideoExportFile = null
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        FileInputStream(source).use { input -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("منتخب جگہ پر ویڈیو محفوظ نہیں ہو سکی۔")
+                    jsCallback("onVideoDownloadResult", JSONObject.quote("ویڈیو آپ کی منتخب کردہ جگہ پر محفوظ ہوگئی ✓"))
+                }
                 requestExportBackup -> {
                     val content = pendingBackupJson ?: throw IllegalStateException("No backup data is ready.")
                     val password = pendingBackupPassword ?: throw IllegalStateException("Backup password is missing.")
