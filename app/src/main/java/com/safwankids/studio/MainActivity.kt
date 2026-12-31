@@ -22,7 +22,7 @@ class MainActivity : Activity() {
         webView.webChromeClient = WebChromeClient()
         webView.settings.apply {
             javaScriptEnabled = true
-            domStorageEnabled = false
+            domStorageEnabled = true
             allowFileAccess = true
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = true
