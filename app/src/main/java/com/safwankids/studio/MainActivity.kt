@@ -68,13 +68,16 @@ class MainActivity : Activity() {
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
-                    readTimeout = 60000
+                    readTimeout = 180000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 }
+                val structuredStory = prompt.contains("Return ONLY valid JSON")
+                val generationConfig = JSONObject().put("temperature", 0.85).put("maxOutputTokens", if (structuredStory) 12000 else 4096)
+                if (structuredStory) generationConfig.put("responseMimeType", "application/json")
                 val body = JSONObject().put("contents", org.json.JSONArray().put(
                     JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
-                )).put("generationConfig", JSONObject().put("temperature", 0.85).put("maxOutputTokens", 4096))
+                )).put("generationConfig", generationConfig)
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -207,11 +210,14 @@ class MainActivity : Activity() {
             surface = recorder.surface
             recorder.start()
             val total = scenes.size + 1
-            val sceneSeconds = maxOf(4, (targetSeconds - 2) / scenes.size)
+            val availableSeconds = (targetSeconds - 2).coerceAtLeast(scenes.size * 2)
+            val baseSceneSeconds = availableSeconds / scenes.size
+            val extraSceneSeconds = availableSeconds % scenes.size
+            val sceneSeconds = baseSceneSeconds
             val frameMs = 1000L / 15L
             for (index in 0 until total) {
                 val text = if (index == 0) title else scenes[index - 1]
-                val duration = if (index == 0) 2 else sceneSeconds
+                val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
                     val canvas = surface.lockCanvas(null)
