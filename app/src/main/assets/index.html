@@ -1,106 +1,78 @@
 <!doctype html>
-<html lang="en">
+<html lang="ur">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#10142b">
-<title>SAFWAN KIDS Videos</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10142b"><title>SAFWAN KIDS</title>
 <style>
-:root{color-scheme:dark;--bg:#10142b;--panel:#20294d;--muted:#aeb8d8;--pink:#ff83bd}
+:root{color-scheme:dark;--bg:#10142b;--panel:#20294d;--muted:#aeb8d8;--pink:#ff83bd;--line:#ffffff24}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#343b70 0,transparent 38%),var(--bg);color:#fff;font-family:system-ui,"Noto Naskh Arabic",sans-serif}
-header{padding:22px 18px 12px;position:sticky;top:0;background:#10142bf2;backdrop-filter:blur(12px);z-index:3}
-h1{font-size:25px;margin:0}header p{margin:4px 0 0;color:var(--muted);font-size:12px}
-main{padding:14px 15px 30px}.categories{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:6px 0 20px}
-.category{min-height:105px;border:1px solid #ffffff20;border-radius:18px;background:linear-gradient(145deg,#29365f,#1a2243);color:#fff;text-align:left;padding:15px}
-.category.active{border:2px solid var(--pink);background:linear-gradient(145deg,#5c347e,#30345e)}
-.category .emoji{font-size:26px}.category b{display:block;font-size:16px;margin-top:7px}.category small{color:#c4cce8}
-h2{font-size:19px;margin:12px 2px}.sub{font-size:12px;color:var(--muted);margin:0 2px 13px}
-.video-grid{display:grid;grid-template-columns:1fr;gap:14px}.video-card{background:var(--panel);border:1px solid #ffffff18;border-radius:18px;padding:11px;overflow:hidden}
-video{display:block;width:100%;max-height:65vh;aspect-ratio:16/9;object-fit:contain;background:#05070e;border-radius:12px}
-.video-card h3{font-size:15px;margin:10px 3px 4px}.video-card p{font-size:12px;color:var(--muted);margin:0 3px 5px}
-.empty{border:1px dashed #7380ad;border-radius:16px;padding:25px 17px;text-align:center;color:#d4dbf1;font-size:14px;line-height:1.6}
-</style>
-</head>
+header{padding:20px 17px 13px;position:sticky;top:0;background:#10142bf2;backdrop-filter:blur(12px);z-index:3}h1{font-size:24px;margin:0}header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+main{padding:14px 15px 34px;max-width:760px;margin:auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px}
+h2{font-size:19px;margin:4px 0 10px}.hint{font-size:12px;color:var(--muted);line-height:1.6;margin:5px 0 12px}
+textarea{display:block;width:100%;min-height:160px;resize:vertical;border:1px solid #8290bc66;border-radius:14px;background:#111a37;color:#fff;padding:13px;font:15px/1.7 system-ui,"Noto Naskh Arabic",sans-serif;outline:none}
+textarea:focus{border-color:var(--pink)}.types{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.type{border:1px solid var(--line);border-radius:13px;padding:12px;background:#182344;color:#fff;font-weight:700}.type.active{border:2px solid var(--pink);background:#47315f}
+button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;padding:15px;background:linear-gradient(100deg,#d95fa7,#8468e9);color:#fff;font-weight:800;font-size:16px}
+.secondary{border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:#182344;color:#fff}
+.status{display:none;margin-top:12px;border-radius:12px;padding:12px;background:#111a37;color:#e9d8ff;font-size:13px;line-height:1.6}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}.tab{padding:13px;border-radius:13px;background:#20294d;border:1px solid var(--line);color:#fff;font-weight:700}.tab.active{border:2px solid var(--pink)}
+.cards{display:grid;gap:12px}.video-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:12px}.video-card video{width:100%;aspect-ratio:16/9;background:#05070e;border-radius:10px}.empty{border:1px dashed #7380ad;border-radius:15px;padding:20px;text-align:center;color:#d4dbf1;font-size:13px;line-height:1.7}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}
+.countparts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.countparts button{padding:12px;border-radius:12px;background:#182344;border:1px solid var(--line);color:white}
+</style></head>
 <body>
-<header><h1>🌈 SAFWAN KIDS</h1><p>صرف ویڈیوز — اپنی پسند کی ویڈیو چلائیں</p></header>
+<header><h1>🌈 SAFWAN KIDS</h1><p>اپنی کہانی یا اسکرپٹ سے ویڈیو بنائیں</p></header>
 <main>
-<nav class="categories" aria-label="Video categories">
-<button class="category active" data-category="long" onclick="openCategory('long')"><span class="emoji">🎬</span><b>Long Videos</b><small>مکمل ویڈیوز</small></button>
-<button class="category" data-category="short" onclick="openCategory('short')"><span class="emoji">⚡</span><b>Short Videos</b><small>مختصر ویڈیوز</small></button>
-<button class="category" data-category="nazm" onclick="openCategory('nazm')"><span class="emoji">🎵</span><b>Nazms</b><small>بچوں کی نظمیں</small></button>
-<button class="category" data-category="naat" onclick="openCategory('naat')"><span class="emoji">🕌</span><b>Naats</b><small>نعتیں</small></button>
-<button class="category" data-category="moral" onclick="openCategory('moral')"><span class="emoji">🌟</span><b>Moral Drama Stories</b><small>سبق آموز ڈرامائی کہانیاں</small></button>
-
-<button class="category" data-category="urdu-count" onclick="openCounting('urdu')"><span class="emoji">🔢</span><b>اردو گنتی</b><small>۱ سے ۱۰۰ تک</small></button>
-<button class="category" data-category="hindi-count" onclick="openCounting('hindi')"><span class="emoji">🔢</span><b>हिंदी गिनती</b><small>१ से १०० तक</small></button>
-<button class="category" data-category="english-count" onclick="openCounting('english')"><span class="emoji">🔢</span><b>English Counting</b><small>1 to 100</small></button>
-</nav>
-<section aria-live="polite">
-<h2 id="categoryTitle">Long Videos</h2>
-<p class="sub" id="categorySubtitle">مکمل ویڈیوز — ہر ویڈیو براہِ راست چلائیں۔</p>
-<div id="countingPanel" hidden><div id="countParts" class="categories"></div><div id="countNumbers" class="video-grid"></div></div><div id="videoList" class="video-grid"></div>
+<section class="panel" id="creator">
+<h2>🎬 اپنی کہانی سے ویڈیو بنائیں</h2>
+<p class="hint">کہانی، مکمل اسکرپٹ، دکان یا مکان کا اشتہار، پروڈکٹ یا کسی بھی موضوع کا عنوان لکھیں۔ AI مواد سمجھ کر مناسب ویڈیو فارمیٹ منتخب کرے گا۔</p>
+<textarea id="story" placeholder="یہاں اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں..."></textarea>
+<div class="types" role="group" aria-label="ویڈیو کی لمبائی">
+<button class="type active" data-type="auto" onclick="setType('auto')">✨ خودکار انتخاب</button>
+<button class="type" data-type="long" onclick="setType('long')">🎬 Long Video</button>
+<button class="type" data-type="short" onclick="setType('short')">⚡ Short Video</button>
+</div>
+<p class="hint">اگر آپ اسکرپٹ میں Long یا Short لکھیں گے تو اسے ترجیح دی جائے گی۔ خودکار انتخاب میں AI مواد کے مطابق فیصلہ کرے گا۔</p>
+<button class="primary" onclick="requestGeneration()">✨ ویڈیو بنائیں — 3 الگ آئیڈیاز</button>
+<div class="status" id="status" role="status"></div>
+</section>
+<section class="panel">
+<div class="row"><h2>📁 میری ویڈیوز</h2><span class="small" id="savedCount">0 محفوظ آپشن</span></div>
+<div class="tabs"><button class="tab active" onclick="showLibrary('long',this)">Long Videos</button><button class="tab" onclick="showLibrary('short',this)">Short Videos</button></div>
+<div id="library" class="cards"><div class="empty">ابھی کوئی ویڈیو محفوظ نہیں۔ تیار ہونے والے تمام آپشن یہاں الگ الگ رہیں گے۔</div></div>
+</section>
+<section class="panel">
+<h2>🔢 گنتی سیکھیں</h2><p class="hint">اردو، ہندی اور انگریزی گنتی — ہر زبان میں ۱ سے ۱۰۰ تک۔</p>
+<div class="types"><button class="type" onclick="counting('urdu')">اردو گنتی</button><button class="type" onclick="counting('hindi')">हिंदी गिनती</button><button class="type" onclick="counting('english')">English Counting</button></div>
+<div id="countPanel" class="hidden"><div id="countParts" class="countparts"></div><p id="countNumbers" class="hint"></p></div>
 </section>
 </main>
 <script>
-/* Register only finished, unique MP4 files in their matching category. */
-const VIDEO_LIBRARY = [];
-const CATEGORIES = {
- long:{title:"Long Videos",subtitle:"مکمل ویڈیوز — ہر ویڈیو براہِ راست چلائیں۔"},
- short:{title:"Short Videos",subtitle:"مختصر اور اصل شارٹ ویڈیوز۔"},
- nazm:{title:"Nazms",subtitle:"بچوں کی نظمیں — ویڈیو منتخب کرکے چلائیں۔"},
- naat:{title:"Naats",subtitle:"نعتیں — ویڈیو منتخب کرکے چلائیں۔"},
- moral:{title:"Moral Drama Stories",subtitle:"صاف ستھری، دلچسپ اور سبق آموز ڈرامائی کہانیاں۔"}
-};
-let activeCategory="long";
-let activeCounting=null,activePart=0;
-const COUNT_LANGS={urdu:{title:"اردو گنتی",digits:"۰۱۲۳۴۵۶۷۸۹",label:"حصہ"},hindi:{title:"हिंदी गिनती",digits:"०१२३४५६७८९",label:"भाग"},english:{title:"English Counting",digits:"0123456789",label:"Part"}};
-function toLocalDigits(n,lang){return String(n).replace(/[0-9]/g,c=>COUNT_LANGS[lang].digits[Number(c)]);}
-function openCounting(lang){
- if(!COUNT_LANGS[lang])return;
- activeCounting=lang;activePart=0;
- document.querySelectorAll(".category").forEach(b=>b.classList.toggle("active",b.dataset.category===(lang+"-count")));
- document.getElementById("categoryTitle").textContent=COUNT_LANGS[lang].title;
- document.getElementById("categorySubtitle").textContent=lang==="urdu"?"۱ سے ۱۰۰ تک، دس دس نمبروں کے دس حصے۔":lang==="hindi"?"१ से १०० तक, दस-दस संख्याओं के दस भाग।":"Numbers 1 to 100 in ten parts of ten.";
- document.getElementById("videoList").hidden=true;
- document.getElementById("countingPanel").hidden=false;
- renderCounting();window.scrollTo(0,0);
+const STORE='safwan_kids_video_options_v1';
+let selectedType='auto',libraryType='long',countLang='urdu',countPart=0;
+function setType(t){selectedType=t;document.querySelectorAll('.type[data-type]').forEach(b=>b.classList.toggle('active',b.dataset.type===t));}
+function readOptions(){try{const v=JSON.parse(localStorage.getItem(STORE)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
+function saveOptions(v){try{localStorage.setItem(STORE,JSON.stringify(v));}catch(e){showStatus('فون کی اسٹوریج میں جگہ دستیاب نہیں۔ پرانے غیر ضروری ڈیٹا کو صاف کیے بغیر نیا آپشن محفوظ نہیں ہو سکا۔');}}
+function showStatus(t){const s=document.getElementById('status');s.textContent=t;s.style.display='block';}
+function requestGeneration(){
+ const story=document.getElementById('story').value.trim();
+ if(!story){showStatus('پہلے اپنی کہانی، اسکرپٹ یا اشتہار کا عنوان لکھیں۔');return;}
+ const explicitShort=/\b(short|shorts|شارٹ)\b/i.test(story),explicitLong=/\b(long|long video|لانگ)\b/i.test(story);
+ const type=explicitShort?'short':explicitLong?'long':selectedType==='auto'?'long':selectedType;
+ showStatus('آپ کی درخواست '+(type==='long'?'Long Video':'Short Video')+' کے طور پر نوٹ ہوگئی ہے۔ تین مختلف آپشنز بنانے کے لیے اصل AI ویڈیو جنریشن سروس ابھی ایپ سے منسلک نہیں ہے؛ اس لیے کوئی فرضی ویڈیو یا جعلی نتیجہ نہیں دکھایا گیا۔ مفت انجن منسلک ہونے کے بعد تینوں مکمل ویڈیوز یہاں محفوظ رہیں گی۔');
 }
-function renderCounting(){
- const lang=activeCounting;
- const parts=document.getElementById("countParts");
- const numbers=document.getElementById("countNumbers");
- parts.innerHTML=Array.from({length:10},(_,i)=>{
-  const a=i*10+1,b=i*10+10;
-  return '<button class="category '+(i===activePart?'active':'')+'" onclick="selectCountPart('+i+')"><b>'+COUNT_LANGS[lang].label+' '+toLocalDigits(i+1,lang)+'</b><small>'+toLocalDigits(a,lang)+' – '+toLocalDigits(b,lang)+'</small></button>';
- }).join("");
- const start=activePart*10+1;
- numbers.innerHTML=Array.from({length:10},(_,i)=>'<div class="video-card" style="display:flex;align-items:center;justify-content:center;min-height:64px;font-size:25px;font-weight:700">'+toLocalDigits(start+i,lang)+'</div>').join("");
+function showLibrary(type,button){libraryType=type;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===button));renderLibrary();}
+function renderLibrary(){
+ const all=readOptions(),items=all.filter(x=>x.type===libraryType);
+ document.getElementById('savedCount').textContent=all.length+' محفوظ آپشن';
+ const host=document.getElementById('library');
+ if(!items.length){host.innerHTML='<div class="empty">اس حصے میں ابھی کوئی تیار شدہ ویڈیو محفوظ نہیں۔</div>';return;}
+ host.innerHTML=items.map((x)=>'<article class="video-card"><div class="row"><b>'+esc(x.title||'ویڈیو آپشن')+'</b><span class="small">'+esc(x.status||'محفوظ')+'</span></div>'+(x.src?'<video controls playsinline preload="metadata" src="'+esc(x.src)+'"></video>':'<p class="hint">ویڈیو فائل دستیاب ہونے پر یہاں چل سکے گی۔</p>')+'<p class="small">'+esc(x.created||'')+'</p></article>').join('');
 }
-function selectCountPart(i){if(i<0||i>9)return;activePart=i;renderCounting();}
-
-function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function openCategory(category){
- if(!CATEGORIES[category])return;
- activeCounting=null;
- document.getElementById("countingPanel").hidden=true;
- document.getElementById("videoList").hidden=false;
- activeCategory=category;
- document.querySelectorAll(".category").forEach(button=>button.classList.toggle("active",button.dataset.category===category));
- document.getElementById("categoryTitle").textContent=CATEGORIES[category].title;
- document.getElementById("categorySubtitle").textContent=CATEGORIES[category].subtitle;
- renderVideos();
- window.scrollTo(0,0);
-}
-function renderVideos(){
- const host=document.getElementById("videoList");
- const videos=VIDEO_LIBRARY.filter(item=>item.category===activeCategory&&item.src);
- if(!videos.length){
-  host.innerHTML='<div class="empty">اس حصے میں ابھی کوئی تیار شدہ ویڈیو فائل شامل نہیں ہے۔<br>اصل ویڈیو فائل شامل ہوتے ہی وہ یہاں نظر آئے گی اور چل سکے گی۔</div>';
-  return;
- }
- host.innerHTML=videos.map((item,index)=>'<article class="video-card"><video controls playsinline preload="metadata" poster="'+safeText(item.poster||"")+'"><source src="'+safeText(item.src)+'" type="video/mp4">آپ کا فون اس ویڈیو کو نہیں چلا سکا۔</video><h3>'+safeText(item.title||("Video "+(index+1)))+'</h3>'+(item.description?'<p>'+safeText(item.description)+'</p>':"")+'</article>').join("");
-}
-openCategory("long");
-</script>
-</body>
-</html>
+function esc(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const langs={urdu:{title:'اردو',digits:'۰۱۲۳۴۵۶۷۸۹'},hindi:{title:'हिंदी',digits:'०१२३४५६७८९'},english:{title:'English',digits:'0123456789'}};
+function localNum(n,l){return String(n).replace(/[0-9]/g,c=>langs[l].digits[+c]);}
+function counting(l){countLang=l;countPart=0;document.getElementById('countPanel').classList.remove('hidden');renderCount();}
+function renderCount(){const host=document.getElementById('countParts');host.innerHTML=Array.from({length:10},(_,i)=>'<button onclick="countPart='+i+';renderCount()">'+localNum(i*10+1,countLang)+' – '+localNum(i*10+10,countLang)+'</button>').join('');const start=countPart*10+1;document.getElementById('countNumbers').textContent=Array.from({length:10},(_,i)=>localNum(start+i,countLang)).join('　');}
+renderLibrary();
+</script></body></html>
