@@ -4,26 +4,25 @@ A personal-use Android storytelling and cartoon video studio for one owner on on
 
 ## Included
 - Urdu-first interface with English, Hindi and Urdu options
-- Story templates plus optional Gemini AI story generation for Long Video and Shorts featuring Hania, Ammar Khan, Safwan and Zaidan
+- Optional Gemini AI story/script generation (requires the user's own API key and remains subject to Google's free-tier quotas and limits)
 - Local script library and YouTube publishing log with duplicate Video ID checks, published status, video ID, link and date
 - On-device text-to-speech playback
-- Native animated MP4 story renderer with four cartoon-style characters
+- On-device MP4 renderer with animated backgrounds, scene landmarks and four cartoon-style characters
+- Long-video render choices: approximately 3 minutes or 10 minutes; Shorts remain script-based
 - MP4 output saved to the phone's Movies/SAFWAN KIDS gallery folder
 - Personal JSON backup and restore for saved scripts and publishing records using Android file picker
 - GitHub Actions debug APK build with JavaScript syntax and APK archive checks
 
-## External setup needed later
-- Gemini API key: AI-generated original scripts and scene planning
-- YouTube Data API key: current YouTube topic/trend research
-- YouTube OAuth Client ID and one-time channel authorization: upload videos and access private channel analytics
-- No Firebase or multi-user login is required for the intended single-device personal-use setup.
+## Zero-cloud-cost video path
+The MP4 renderer runs on the Android phone and does not call a paid video-generation API. It can create long, stylized 2D cartoon/story animation from a script. Rendering takes approximately the selected video duration and uses phone battery, storage and processing power. It does not require video credits.
 
-## Current limitations
-- Current MP4 renderer is a simple animated story-card video; it does not yet mix narration/music into the MP4 or create production-grade character animation.
-- Voice playback is available on-device, but exportable narration tracks and audio/video mixing remain to be implemented.
+## Important limitations
+- This is a locally rendered 2D cartoon-style animation, not a generative 3D film model. It does not yet provide realistic 3D character acting, consistent cinematic character animation, or lip-synced dialogue.
+- On-device voice playback is available, but narration/music are not yet mixed into the exported MP4.
+- Gemini AI story generation is online and requires a valid API key; free-tier availability and quotas are controlled by Google. The video renderer itself is offline.
 - YouTube publishing log is manual until OAuth upload integration is added.
 - Trend cards are starter ideas until the YouTube Data API is connected.
 - Analytics are not yet connected.
 
 ## Build
-Run **Build SAFWAN KIDS APK** in GitHub Actions (or push to `main`). The workflow uploads the `SAFWAN-KIDS-APK` artifact.
+Run **Build SAFWAN KIDS APK** in GitHub Actions. The workflow uploads the `SAFWAN-KIDS-APK` artifact.
