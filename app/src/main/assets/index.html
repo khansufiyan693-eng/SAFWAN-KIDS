@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#10142b">
 <title>SAFWAN KIDS Videos</title>
 <style>
-:root{color-scheme:dark;--bg:#10142b;--panel:#20294d;--muted:#aeb8d8;--pink:#ff83bd;--cyan:#6ce5df}
+:root{color-scheme:dark;--bg:#10142b;--panel:#20294d;--muted:#aeb8d8;--pink:#ff83bd}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#343b70 0,transparent 38%),var(--bg);color:#fff;font-family:system-ui,"Noto Naskh Arabic",sans-serif}
 header{padding:22px 18px 12px;position:sticky;top:0;background:#10142bf2;backdrop-filter:blur(12px);z-index:3}
 h1{font-size:25px;margin:0}header p{margin:4px 0 0;color:var(--muted);font-size:12px}
@@ -19,7 +19,6 @@ h2{font-size:19px;margin:12px 2px}.sub{font-size:12px;color:var(--muted);margin:
 video{display:block;width:100%;max-height:65vh;aspect-ratio:16/9;object-fit:contain;background:#05070e;border-radius:12px}
 .video-card h3{font-size:15px;margin:10px 3px 4px}.video-card p{font-size:12px;color:var(--muted);margin:0 3px 5px}
 .empty{border:1px dashed #7380ad;border-radius:16px;padding:25px 17px;text-align:center;color:#d4dbf1;font-size:14px;line-height:1.6}
-.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -30,24 +29,23 @@ video{display:block;width:100%;max-height:65vh;aspect-ratio:16/9;object-fit:cont
 <button class="category" data-category="short" onclick="openCategory('short')"><span class="emoji">⚡</span><b>Short Videos</b><small>مختصر ویڈیوز</small></button>
 <button class="category" data-category="nazm" onclick="openCategory('nazm')"><span class="emoji">🎵</span><b>Nazms</b><small>بچوں کی نظمیں</small></button>
 <button class="category" data-category="naat" onclick="openCategory('naat')"><span class="emoji">🕌</span><b>Naats</b><small>نعتیں</small></button>
+<button class="category" data-category="moral" onclick="openCategory('moral')"><span class="emoji">🌟</span><b>Moral Drama Stories</b><small>سبق آموز ڈرامائی کہانیاں</small></button>
 </nav>
 <section aria-live="polite">
 <h2 id="categoryTitle">Long Videos</h2>
-<p class="sub" id="categorySubtitle">مکمل ویڈیوز — فہرست سے ویڈیو منتخب کرکے فوراً چلائیں۔</p>
+<p class="sub" id="categorySubtitle">مکمل ویڈیوز — ہر ویڈیو براہِ راست چلائیں۔</p>
 <div id="videoList" class="video-grid"></div>
 </section>
 </main>
 <script>
-/*
- * Add finished MP4 files under app/src/main/assets/videos/ and register them here.
- * Paths are relative to this page. Only actual video files belong in this catalogue.
- */
+/* Register only finished, unique MP4 files in their matching category. */
 const VIDEO_LIBRARY = [];
 const CATEGORIES = {
  long:{title:"Long Videos",subtitle:"مکمل ویڈیوز — ہر ویڈیو براہِ راست چلائیں۔"},
- short:{title:"Short Videos",subtitle:"مختصر ویڈیوز — الگ اور مکمل شارٹ ویڈیوز۔"},
+ short:{title:"Short Videos",subtitle:"مختصر اور اصل شارٹ ویڈیوز۔"},
  nazm:{title:"Nazms",subtitle:"بچوں کی نظمیں — ویڈیو منتخب کرکے چلائیں۔"},
- naat:{title:"Naats",subtitle:"نعتیں — ویڈیو منتخب کرکے چلائیں۔"}
+ naat:{title:"Naats",subtitle:"نعتیں — ویڈیو منتخب کرکے چلائیں۔"},
+ moral:{title:"Moral Drama Stories",subtitle:"صاف ستھری، دلچسپ اور سبق آموز ڈرامائی کہانیاں۔"}
 };
 let activeCategory="long";
 function safeText(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -64,12 +62,11 @@ function renderVideos(){
  const host=document.getElementById("videoList");
  const videos=VIDEO_LIBRARY.filter(item=>item.category===activeCategory&&item.src);
  if(!videos.length){
-  host.innerHTML='<div class="empty">اس حصے میں ابھی کوئی تیار شدہ ویڈیو فائل شامل نہیں ہے۔<br>ویڈیو فائل شامل ہوتے ہی وہ یہاں براہِ راست نظر آئے گی اور چل سکے گی۔</div>';
+  host.innerHTML='<div class="empty">اس حصے میں ابھی کوئی تیار شدہ ویڈیو فائل شامل نہیں ہے۔<br>اصل ویڈیو فائل شامل ہوتے ہی وہ یہاں نظر آئے گی اور چل سکے گی۔</div>';
   return;
  }
  host.innerHTML=videos.map((item,index)=>'<article class="video-card"><video controls playsinline preload="metadata" poster="'+safeText(item.poster||"")+'"><source src="'+safeText(item.src)+'" type="video/mp4">آپ کا فون اس ویڈیو کو نہیں چلا سکا۔</video><h3>'+safeText(item.title||("Video "+(index+1)))+'</h3>'+(item.description?'<p>'+safeText(item.description)+'</p>':"")+'</article>').join("");
 }
-window.SAFWAN_SYSTEM_BACK=function(){return false;};
 openCategory("long");
 </script>
 </body>
