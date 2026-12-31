@@ -1,7 +1,7 @@
 name: Build SAFWAN KIDS APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, offline-cartoon-video-engine ]
   workflow_dispatch:
 permissions:
   contents: read
