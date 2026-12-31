@@ -18,6 +18,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -58,6 +61,79 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun hasApiKey(): Boolean = !prefs.getString("api_key_enc", null).isNullOrBlank()
+
+        private fun decryptApiKey(): String? {
+            return try {
+                val packed = Base64.decode(prefs.getString("api_key_enc", null), Base64.NO_WRAP)
+                if (packed.size <= 12) return null
+                val iv = packed.copyOfRange(0, 12)
+                val ciphertext = packed.copyOfRange(12, packed.size)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+                String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+            } catch (_: Exception) { null }
+        }
+
+        @JavascriptInterface
+        fun testGeminiApi() {
+            Thread {
+                var success = false
+                var message = ""
+                var connection: HttpURLConnection? = null
+                try {
+                    val apiKey = decryptApiKey()
+                    if (apiKey.isNullOrBlank()) {
+                        message = "پہلے Account میں اپنی Gemini API Key محفوظ کریں۔"
+                    } else {
+                        connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent").openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 15000
+                            readTimeout = 20000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                            setRequestProperty("x-goog-api-key", apiKey)
+                        }
+                        val body = JSONObject().put(
+                            "contents",
+                            org.json.JSONArray().put(
+                                JSONObject().put(
+                                    "parts",
+                                    org.json.JSONArray().put(JSONObject().put("text", "Reply with exactly: SAFWAN_KIDS_GEMINI_OK"))
+                                )
+                            )
+                        ).toString()
+                        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                        val code = connection.responseCode
+                        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        if (code in 200..299) {
+                            success = true
+                            message = "Gemini API نے جواب دے دیا۔ آپ کی Key درست کام کر رہی ہے۔"
+                        } else {
+                            val detail = try {
+                                JSONObject(response).optJSONObject("error")?.optString("message").orEmpty()
+                            } catch (_: Exception) { "" }
+                            message = when (code) {
+                                400, 401, 403 -> "API Key یا اجازت کا مسئلہ (HTTP $code)۔ " + detail.take(240)
+                                404 -> "منتخب Gemini ماڈل دستیاب نہیں (HTTP 404)۔ " + detail.take(200)
+                                429 -> "API quota/rate limit پوری ہو گئی (HTTP 429)۔ " + detail.take(200)
+                                else -> "Gemini API نے HTTP $code واپس کیا۔ " + detail.take(200)
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    message = "نیٹ ورک یا API رابطے میں مسئلہ: " + (e.message ?: "نامعلوم خرابی").take(220)
+                } finally {
+                    connection?.disconnect()
+                }
+                val result = JSONObject.quote(message)
+                runOnUiThread {
+                    if (::webView.isInitialized) {
+                        webView.evaluateJavascript("window.onGeminiTestResult($success, $result)", null)
+                    }
+                }
+            }.start()
+        }
 
         @JavascriptInterface
         fun clearApiKey(): Boolean {
