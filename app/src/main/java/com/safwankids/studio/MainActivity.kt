@@ -1438,7 +1438,12 @@ class MainActivity : Activity() {
             }
         } catch (e: Exception) {
             pendingBackupJson = null; pendingBackupPassword = null; pendingImportPassword = null
-            jsCallback("onBackupError", JSONObject.quote(e.message ?: "Backup operation failed."))
+            pendingVideoExportFile = null
+            if (requestCode == requestExportVideo) {
+                jsCallback("onVideoActionError", JSONObject.quote(e.message ?: "ویڈیو محفوظ نہیں ہو سکی۔"))
+            } else {
+                jsCallback("onBackupError", JSONObject.quote(e.message ?: "Backup operation failed."))
+            }
         }
     }
 
