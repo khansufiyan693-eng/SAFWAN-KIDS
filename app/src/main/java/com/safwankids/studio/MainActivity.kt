@@ -38,6 +38,7 @@ import java.util.zip.ZipEntry
 import java.io.ByteArrayOutputStream
 import java.io.ByteArrayInputStream
 import android.media.MediaCodec
+import android.media.MediaExtractor
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
@@ -756,10 +757,16 @@ class MainActivity : Activity() {
                     val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(12)
                     if (scenes.isEmpty()) throw IllegalArgumentException("Create a script first.")
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
-                    if (!dir.exists()) dir.mkdirs()
+                    if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("ویڈیو محفوظ کرنے کے لیے فون میں فولڈر نہیں بن سکا۔")
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
                     val videoLanguage = when { script.any { it in '\u0600'..'\u06FF' } -> "ur"; script.any { it in '\u0900'..'\u097F' } -> "hi"; else -> "en" }
-                    renderMp4(temp, safeTitle, scenes, videoLanguage)
+                    try {
+                        renderMp4(temp, safeTitle, scenes, videoLanguage)
+                        verifyRenderedMp4(temp, safeTitle)
+                    } catch (e: Exception) {
+                        if (temp.exists()) temp.delete()
+                        throw e
+                    }
                     val galleryUri = copyToGallery(temp, safeTitle)
                     lastVideoFile = temp
                     lastVideoGalleryUri = galleryUri
@@ -1306,6 +1313,60 @@ class MainActivity : Activity() {
         c.translate(centerX - maxWidth / 2f, startY - 28f)
         layout.draw(c)
         c.restore()
+    }
+
+    private fun verifyRenderedMp4(file: File, title: String) {
+        if (!file.exists() || file.length() < 32_768L) {
+            throw IllegalStateException("MP4 فائل مکمل نہیں بنی یا خالی ہے۔ دوبارہ ویڈیو بنائیں۔")
+        }
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            var videoTrack = -1
+            var audioTrack = -1
+            var videoDuration = 0L
+            var audioDuration = 0L
+            var videoWidth = 0
+            var videoHeight = 0
+            for (index in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(index)
+                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("video/") && videoTrack < 0) {
+                    videoTrack = index
+                    videoWidth = format.getInteger(MediaFormat.KEY_WIDTH)
+                    videoHeight = format.getInteger(MediaFormat.KEY_HEIGHT)
+                    videoDuration = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+                } else if (mime.startsWith("audio/") && audioTrack < 0) {
+                    audioTrack = index
+                    audioDuration = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+                }
+            }
+            if (videoTrack < 0) throw IllegalStateException("MP4 میں ویڈیو ٹریک موجود نہیں۔")
+            if (audioTrack < 0) throw IllegalStateException("MP4 میں آواز کا ٹریک موجود نہیں۔")
+            if (videoWidth < 640 || videoHeight < 360) throw IllegalStateException("ویڈیو کا ریزولوشن مطلوبہ HD معیار سے کم ہے۔")
+            if (videoDuration <= 0L || audioDuration <= 0L) throw IllegalStateException("ویڈیو یا آواز کا دورانیہ درست نہیں۔")
+            val videoBuffer = ByteBuffer.allocate(1024 * 1024)
+            extractor.selectTrack(videoTrack)
+            if (extractor.readSampleData(videoBuffer, 0) <= 0 || extractor.sampleTime < 0L) {
+                throw IllegalStateException("MP4 میں چلنے والا ویڈیو فریم موجود نہیں۔")
+            }
+            extractor.unselectTrack(videoTrack)
+            extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            extractor.selectTrack(audioTrack)
+            val audioBuffer = ByteBuffer.allocate(256 * 1024)
+            if (extractor.readSampleData(audioBuffer, 0) <= 0 || extractor.sampleTime < 0L) {
+                throw IllegalStateException("MP4 میں چلنے والا آڈیو نمونہ موجود نہیں۔")
+            }
+            val durationDifference = kotlin.math.abs(videoDuration - audioDuration)
+            if (durationDifference > 3_000_000L) {
+                throw IllegalStateException("ویڈیو اور آواز کے دورانیے میں تین سیکنڈ سے زیادہ فرق ہے۔")
+            }
+        } catch (e: Exception) {
+            if (e is IllegalStateException) throw e
+            throw IllegalStateException("تیار شدہ MP4 کی جانچ ناکام ہوئی: ${e.message ?: "نامعلوم خرابی"}")
+        } finally {
+            extractor.release()
+        }
     }
 
     private fun copyToGallery(source: File, title: String): Uri? {
