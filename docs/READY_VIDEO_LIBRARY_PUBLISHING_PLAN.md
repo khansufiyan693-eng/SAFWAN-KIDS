@@ -6,7 +6,7 @@ The in-app finished-video library has four permanent collections:
 
 1. Short Videos
 2. Long Videos
-3. Counting 1–100, split into ten parts (1–10 through 91–100). Each part uses a distinct visual stage such as a child-safe jungle garden, mountain valley, colourful train, flower meadow, ocean learning deck, space classroom, rainbow bridge, number town, waterfall garden, or festival stage.
+3. Counting 1–1000, split into 100 parts of ten numbers each (1–10 through 991–1000). The 100 parts rotate through varied child-safe visual stages such as a garden, mountain valley, colourful train, flower meadow, ocean learning deck, space classroom, rainbow bridge, number town, waterfall garden, and festival stage.
 4. Original Islamic Stories, published as multi-part episodes with verified religious wording and respectful presentation.
 
 The library must not impose a 100-video total cap. It should be able to page/stream large catalogues and load video assets on demand. Never show a placeholder as a finished video. The current Android project has no packaged finished-video assets yet; the UI therefore displays a truthful empty state until actual MP4 assets and metadata are added.
