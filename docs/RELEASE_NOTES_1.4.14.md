@@ -11,3 +11,5 @@ Validation:
 - JavaScript syntax and APK archive checks run in CI.
 - Physical-device playback, Gallery, Share, and Save As still require testing on an Android phone.
 - YouTube OAuth/direct upload is not included in this release.
+
+- Current export resolution remains HD 720p at 15 fps; Full HD 1080p is not claimed or enabled until device encoder stride handling and phone testing are complete.
