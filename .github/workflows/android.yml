@@ -2,7 +2,7 @@ name: Build and release SAFWAN KIDS
 
 on:
   push:
-    branches: [ main, 'feature/publishing-connectors-foundation' ]
+    branches: [ main, 'feature/publishing-connectors-foundation', 'feature/ready-video-library-publishing' ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
