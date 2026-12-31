@@ -49,8 +49,8 @@ The current app already has local scripts, an upload history record, video rende
 
 ## Production priority and distinct formats (31 December 2026)
 
-- Phase 1 is long-form production: target 1,000 original long videos before starting short-video production.
-- Long Videos are split into three distinct collections: Stories, Nazms (children's poems), and Naats. Do not collapse these into one mixed category.
+- Phase 1 is long-form production: target 1,000 original long videos TOTAL across the three collections before starting short-video production. This is not 1,000 per category.
+- Long Videos are split into three distinct collections: Stories, Nazms (children's poems), and Naats; the Script Studio offers explicit Children's Story, Children's Nazm and Children's Naat formats. Do not collapse these into one mixed category.
 - Long story episodes target 2–3 minutes each, with a complete beginning, middle and satisfying ending. Keep the children visibly acting, laughing, playing and speaking their own dialogue.
 - Nazms use original rhythmic poetry, music and visual staging designed for that format. Naats use respectful devotional presentation and verified religious wording; never invent sacred text or claim unverified recitation is accurate.
 - Shorts are a later, separate production phase. A Short must not be a clipped, cropped, summarized, sped-up or shortened version of any Long Video. It must have its own original premise, hook, scene sequence, dialogue, visual rhythm, framing and ending.
