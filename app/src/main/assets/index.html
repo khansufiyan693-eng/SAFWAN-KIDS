@@ -183,10 +183,22 @@ function createStoryVideo(){
  const length=parseInt(window.currentStory.durationSeconds||$('storyDuration').value||'180',10);
  const aspect=$('storyAspect')?$('storyAspect').value:'9:16';
  window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text,length,aspect);
+ window.pendingVideoKind=window.currentStory.kind;
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
-window.onVideoReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');};
+window.onVideoReady=function(uri){
+ window.lastCreatedVideoUri=uri;
+ const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';
+ const old=$('editAudioAction');if(old)old.remove();
+ if(window.pendingVideoKind==='Long Video'){
+  const host=$('videoStatus')?.parentElement;
+  if(host){const b=document.createElement('button');b.id='editAudioAction';b.className='btn alt';b.textContent='🎵 Edit Audio — add music';b.onclick=()=>{if(window.AndroidTTS?.editVideoAudio)window.AndroidTTS.editVideoAudio(uri);};host.appendChild(b);}
+ }
+ alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');
+};
 window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
+window.onAudioEditReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Audio added — edited video saved to Gallery ✓';alert('Audio has been added to your Long Video. The edited MP4 is saved in Gallery.');};
+window.onAudioEditError=function(message){alert('Audio edit failed: '+(message||'Please try another audio file.'));};
 
 function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';document.getElementById('language').value=l;setLanguage(l);}
 
