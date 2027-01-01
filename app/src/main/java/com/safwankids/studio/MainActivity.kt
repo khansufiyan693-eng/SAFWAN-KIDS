@@ -121,7 +121,103 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun publisherRequest(path: String, method: String, body: JSONObject? = null): JSONObject {
+        val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
+        val secret = settings.getString("publisher_secret", "").orEmpty()
+        if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher Worker URL اور Pairing Secret محفوظ کریں۔")
+        val conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 20000
+            readTimeout = 180000
+            setRequestProperty("Authorization", "Bearer " + secret)
+            if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8") }
+        }
+        try {
+            if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", raw.ifBlank { "HTTP $code" }) }
+            if (code !in 200..299) throw IllegalStateException(result.optString("error", "Publisher HTTP $code"))
+            return result
+        } finally { conn.disconnect() }
+    }
+
+    private fun publishVideoFile(uriText: String, platform: String, title: String, description: String) {
+        thread(name = "SafwanPublisher") {
+            var conn: HttpURLConnection? = null
+            try {
+                val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
+                val secret = settings.getString("publisher_secret", "").orEmpty()
+                if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
+                val uri = Uri.parse(uriText)
+                val input = contentResolver.openInputStream(uri) ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
+                val boundary = "Safwan" + System.currentTimeMillis().toString()
+                conn = (URL(base + "/api/publish?platform=" + platform).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; connectTimeout = 30000; readTimeout = 600000; doOutput = true
+                    setChunkedStreamingMode(64 * 1024)
+                    setRequestProperty("Authorization", "Bearer " + secret)
+                    setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
+                }
+                conn.outputStream.use { out ->
+                    fun field(name: String, value: String) {
+                        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n").toByteArray(Charsets.UTF_8))
+                    }
+                    field("title", title.ifBlank { "SAFWAN KIDS" }.take(100))
+                    field("description", description.take(5000))
+                    out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"video\"; filename=\"safwan-kids.mp4\"\r\nContent-Type: video/mp4\r\n\r\n").toByteArray(Charsets.UTF_8))
+                    input.use { src -> val buffer = ByteArray(64 * 1024); while (true) { val n = src.read(buffer); if (n < 0) break; out.write(buffer, 0, n) } }
+                    out.write(("\r\n--" + boundary + "--\r\n").toByteArray(Charsets.UTF_8))
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", raw.ifBlank { "HTTP $code" }) }
+                if (code !in 200..299 || !result.optBoolean("ok", false)) throw IllegalStateException(result.optString("error", "Upload failed (HTTP $code)"))
+                jsCallback("onPublisherResult", result.toString())
+            } catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Upload failed")) }
+            finally { conn?.disconnect() }
+        }
+    }
+
     private val voiceBridge = object {
+        @JavascriptInterface
+        fun savePublisherSettings(baseUrl: String, pairingSecret: String) {
+            val clean = baseUrl.trim().trimEnd('/')
+            if (!clean.startsWith("https://") || pairingSecret.isBlank()) {
+                jsCallback("onPublisherError", JSONObject.quote("Worker کا HTTPS URL اور Pairing Secret درج کریں۔"))
+                return
+            }
+            settings.edit().putString("publisher_url", clean).putString("publisher_secret", pairingSecret.trim()).apply()
+            jsCallback("onPublisherConfigured", "true")
+        }
+        @JavascriptInterface
+        fun publisherConnect(platform: String) {
+            thread(name = "SafwanPublisherOAuth") {
+                try {
+                    val result = publisherRequest("/oauth/start", "POST", JSONObject().put("platform", platform))
+                    val link = result.optString("url")
+                    if (!link.startsWith("https://")) throw IllegalStateException("OAuth link موصول نہیں ہوا۔")
+                    runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                    jsCallback("onPublisherConnectStarted", JSONObject.quote(platform))
+                } catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Connect failed")) }
+            }
+        }
+        @JavascriptInterface
+        fun publisherRefresh() {
+            thread(name = "SafwanPublisherStatus") {
+                try { jsCallback("onPublisherStatus", publisherRequest("/api/status", "GET").toString()) }
+                catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Status failed")) }
+            }
+        }
+        @JavascriptInterface
+        fun publishVideo(uri: String, platform: String, title: String, description: String) {
+            if (platform !in listOf("youtube", "facebook", "instagram")) {
+                jsCallback("onPublisherError", JSONObject.quote("غلط پلیٹ فارم منتخب ہوا۔"))
+                return
+            }
+            publishVideoFile(uri, platform, title, description)
+        }
         @JavascriptInterface
         fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }
         @JavascriptInterface
