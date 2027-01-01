@@ -19,7 +19,7 @@
 <div class="section-title"><h3>مرکزی کردار</h3></div><div class="row"><span class="chip">🌸 ہانیہ</span><span class="chip">🧒 عمار خان</span><span class="chip">👶 سفوان</span><span class="chip">🧒 زیدان</span></div>
 </section>
 <section id="scripts" class="page"><div class="section-title"><h3>🎬 اسکرپٹ اسٹوڈیو</h3></div>
-<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>ویڈیو کی لمبائی</label><select id="storyDuration" class="field"><option value="30">30 سیکنڈ</option><option value="60">1 منٹ</option><option value="120">2 منٹ</option><option value="180" selected>3 منٹ</option><option value="240">4 منٹ</option><option value="300">5 منٹ</option><option value="360">6 منٹ</option><option value="420">7 منٹ</option><option value="480">8 منٹ</option><option value="540">9 منٹ</option><option value="600">10 منٹ</option></select><label>ویڈیو کا فارمیٹ</label><select id="storyAspect" class="field"><option value="9:16">9:16 — Shorts / Reels (Vertical)</option><option value="16:9">16:9 — YouTube (Landscape)</option><option value="1:1">1:1 — Square</option></select><p class="muted">کردار، جانور، ماحول اور آوازیں آپ کے موضوع کے مطابق خود منتخب ہوں گی۔</p><div class="row"><button class="btn" onclick="makeStory()">ٹیمپلیٹ اسکرپٹ</button><button class="btn alt" onclick="generateAIStory()">✨ AI کہانی بنائیں</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
+<div class="panel"><label>ویڈیو کی قسم</label><select id="kind" class="field" onchange="updateDurationOptions()"><option>Long Video</option><option>Shorts</option></select><label>کہانی کا موضوع</label><input id="topic" class="field" placeholder="مثلاً ایمانداری کی طاقت"><label>ویڈیو کی لمبائی</label><select id="storyDuration" class="field"><option value="30">30 سیکنڈ</option><option value="60">1 منٹ</option><option value="120">2 منٹ</option><option value="180" selected>3 منٹ</option><option value="240">4 منٹ</option><option value="300">5 منٹ</option><option value="360">6 منٹ</option><option value="420">7 منٹ</option><option value="480">8 منٹ</option><option value="540">9 منٹ</option><option value="600">10 منٹ</option></select><label>ویڈیو کا فارمیٹ</label><select id="storyAspect" class="field"><option value="9:16">9:16 — Shorts / Reels (Vertical)</option><option value="16:9">16:9 — YouTube (Landscape)</option><option value="1:1">1:1 — Square</option></select><p class="muted">کردار، جانور، ماحول اور آوازیں آپ کے موضوع کے مطابق خود منتخب ہوں گی۔</p><div class="row"><button class="btn" onclick="makeStory()">ٹیمپلیٹ اسکرپٹ</button><button class="btn alt" onclick="generateAIStory()">✨ AI کہانی بنائیں</button></div><span id="aiStatus" class="muted"></span></div><div id="output"></div><div class="notice">اسکرپٹ سے متحرک MP4 ویڈیو بنائیں اور اسے فون کی Gallery میں محفوظ کریں۔ آواز الگ سے سننے کے لیے Play Voice استعمال کریں۔</div></section>
 <section id="novel" class="page">
 <div class="hero"><h2>📖 ناول اسٹوڈیو</h2><p>ہر قسط میں نیا راز، جذباتی موڑ اور آخر میں ایسا سوال کہ دل کرے: اب آگے کیا ہوگا؟</p></div>
 <div class="panel"><label>ناول کا نام</label><input id="novelTitle" class="field" placeholder="مثلاً آخری دروازہ"><label>کہانی کا انداز</label><select id="novelGenre" class="field"><option>Suspense Mystery</option><option>Family Drama</option><option>Adventure Thriller</option><option>Social Mystery</option><option>Fantasy</option></select><label>کہانی کا بنیادی خیال</label><textarea id="novelPremise" class="field" placeholder="ایک پرانا خط، ایک گمشدہ شخص، یا کوئی پوشیدہ راز…"></textarea><button class="btn" onclick="startNovel()">ناول بنائیں</button></div>
@@ -34,6 +34,13 @@ const $=id=>document.getElementById(id);let saved=JSON.parse(localStorage.getIte
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));if(id==='library'){renderSaved();renderUploadScriptOptions();}if(id==='uploadsPage'){renderUploads();renderUploadScriptOptions();}if(id==='novel'){renderNovelList();renderNovelDetails();}window.scrollTo(0,0)}
 function preset(cat){show('scripts');$('topic').value=cat+' کی ایک نئی بچوں کی کہانی'}
 function makeStory(){generateAIStory();}
+function updateDurationOptions(){
+ const kind=$('kind').value, duration=$('storyDuration');
+ Array.from(duration.options).forEach(o=>{o.hidden=kind==='Shorts'&&Number(o.value)>60;});
+ if(kind==='Shorts'&&Number(duration.value)>60)duration.value='60';
+ if(kind==='Shorts')$('storyAspect').value='9:16';
+}
+
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveCurrent(){if(!window.currentStory)return;saved.unshift(window.currentStory);localStorage.setItem('sk_saved',JSON.stringify(saved));alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ محفوظ ہوگیا'})[currentAppLanguage()])}
 function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
@@ -180,9 +187,9 @@ function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
  if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
  $('videoStatus').textContent='Preparing video…';
- const length=parseInt(window.currentStory.durationSeconds||$('storyDuration').value||'180',10);
+ const selectedKind=window.currentStory.kind||$('kind').value; const length=Math.min(parseInt(window.currentStory.durationSeconds||$('storyDuration').value||'180',10),selectedKind==='Shorts'?60:600);
  const aspect=$('storyAspect')?$('storyAspect').value:'9:16';
- window.AndroidTTS.createVideo(window.currentStory.title+' | '+window.currentStory.kind,window.currentStory.text,length,aspect);
+ window.AndroidTTS.createVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,length,aspect);
  window.pendingVideoKind=window.currentStory.kind;
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
