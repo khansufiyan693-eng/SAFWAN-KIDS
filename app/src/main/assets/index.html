@@ -74,11 +74,13 @@ function publishCurrentVideo(platform){
  if(!window.AndroidTTS?.publishVideo){$('uploadStatus').textContent='براہِ راست اپلوڈ Android APK میں دستیاب ہے۔';return;}
  const script=sid?saved.find(x=>x.id===sid):window.currentStory;
  if(sid&&!script){$('uploadStatus').textContent='اسکرپٹ دوبارہ منتخب کریں۔';return;}
- if(uploads.some(x=>x.scriptId&&script&&x.scriptId===script.id&&x.platform===platform)){$('uploadStatus').textContent='یہ اسکرپٹ اس پلیٹ فارم پر پہلے ہی اپلوڈ ہے۔';return;}
+ if(window.publisherBusy){$('uploadStatus').textContent='ایک اپلوڈ پہلے سے جاری ہے۔';return;}
+ if(uploads.some(x=>x.platform===platform&&(x.sourceUri===uri||(script?.id&&x.scriptId===script.id)))){$('uploadStatus').textContent='یہ ویڈیو اس پلیٹ فارم پر پہلے ہی اپلوڈ ہے۔';return;}
  const title=$('ytTitle').value.trim()||(script?.title||window.currentStory?.title||'SAFWAN KIDS');
  const baseDescription=$('publishDescription').value.trim()||(script?.text||'');
  const tags=platform==='youtube'?'#SAFWANKIDS #KidsStories #UrduStories':platform==='instagram'?'#SAFWANKIDS #Reels #KidsStories':'#SAFWANKIDS #FacebookReels #KidsStories';
  const description=(baseDescription+'\n\n'+tags).trim();
+ window.publisherBusy=true;window.pendingPublisher={uri,platform,scriptId:script?.id||null,title};
  $('uploadStatus').textContent=platform+' پر اپلوڈ ہو رہا ہے؛ ایپ بند نہ کریں…';
  window.AndroidTTS.publishVideo(uri,platform,title,description);
 }
@@ -91,13 +93,14 @@ window.onPublisherHistory=function(data){
 };
 window.onPublisherConnectStarted=function(p){$('publisherStatus').textContent=p+' کی اجازت براؤزر میں مکمل کریں، پھر واپس آکر کنکشن چیک کریں۔';};
 window.onPublisherStatus=function(data){const list=data.connected||[],names=list.map(x=>x.platform).join(', ');$('publisherStatus').textContent=list.length?'Connected: '+names:'ابھی کوئی سوشل اکاؤنٹ کنیکٹ نہیں۔';};
-window.onPublisherError=function(message){$('publisherStatus').textContent='Publisher: '+(message||'نامعلوم خرابی');$('uploadStatus').textContent='اپلوڈ نہیں ہوا: '+(message||'نامعلوم خرابی');};
+window.onPublisherError=function(message){window.publisherBusy=false;window.pendingPublisher=null;$('publisherStatus').textContent='Publisher: '+(message||'نامعلوم خرابی');$('uploadStatus').textContent='اپلوڈ نہیں ہوا: '+(message||'نامعلوم خرابی');};
 window.onPublisherResult=function(result){
- const p=result.platform,id=String(result.id||''),url=String(result.url||'');
+ const pending=window.pendingPublisher||{},p=result.platform,id=String(result.id||''),url=String(result.url||'');
+ window.publisherBusy=false;window.pendingPublisher=null;
  if(!id||!url){$('uploadStatus').textContent='سرور نے تصدیق شدہ پوسٹ ID نہیں دی؛ ہسٹری محفوظ نہیں کی گئی۔';return;}
  const sid=$('uploadScript').value,script=sid?saved.find(x=>x.id===sid):window.currentStory;
  if(uploads.some(x=>x.platform===p&&x.id===id)){$('uploadStatus').textContent='یہ پوسٹ پہلے ہی ہسٹری میں موجود ہے۔';return;}
- uploads.unshift({id,title:$('ytTitle').value.trim()||(script?.title||'SAFWAN KIDS'),url,date:new Date().toISOString(),status:'published',platform:p,scriptId:script?.id||null});
+ uploads.unshift({id,title:pending.title||$('ytTitle').value.trim()||(script?.title||'SAFWAN KIDS'),url,date:new Date().toISOString(),status:'published',platform:p,scriptId:pending.scriptId||script?.id||null,sourceUri:pending.uri||null});
  localStorage.setItem('sk_uploads',JSON.stringify(uploads));$('uploadStatus').textContent='کامیابی سے '+p+' پر اپلوڈ ہوگئی ✓';renderUploads();
 };
 \nfunction recordUpload(){
