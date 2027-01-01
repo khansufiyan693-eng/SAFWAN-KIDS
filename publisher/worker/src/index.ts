@@ -2,7 +2,7 @@ export interface Env { DB:D1Database; MEDIA:R2Bucket; APP_ORIGIN:string; PUBLIC_
 type Platform='youtube'|'facebook'|'instagram';
 const json=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const cors=(r:Response)=>{const h=new Headers(r.headers);h.set('access-control-allow-origin','*');h.set('access-control-allow-methods','GET,POST,OPTIONS');h.set('access-control-allow-headers','authorization,content-type');return new Response(r.body,{status:r.status,headers:h});};
-const enc=(b:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); const dec=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const enc=(b:ArrayBuffer|Uint8Array)=>{const bytes=b instanceof Uint8Array?b:new Uint8Array(b);return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}; const dec=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function mac(k:string,v:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(k),{name:'HMAC',hash:'SHA-256'},false,['sign']);return enc(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(v)));}
 function same(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
 async function auth(req:Request,e:Env){const h=req.headers.get('authorization')||'';if(!h.startsWith('Bearer ')||!same(h.slice(7),e.APP_PAIRING_SECRET))throw Error('UNAUTHORIZED');}
