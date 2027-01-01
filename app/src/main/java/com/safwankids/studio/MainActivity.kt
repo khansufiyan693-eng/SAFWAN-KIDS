@@ -17,6 +17,10 @@ import android.net.Uri
 import org.json.JSONObject
 import java.io.BufferedReader
 import android.media.MediaRecorder
+import android.media.MediaExtractor
+import android.media.MediaMuxer
+import android.media.MediaFormat
+import java.nio.ByteBuffer
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -48,6 +52,8 @@ class MainActivity : Activity() {
     private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
+    private val requestEditAudio = 7103
+    private var pendingVideoForAudio: Uri? = null
 
     private fun jsCallback(name: String, payload: String) {
         runOnUiThread {
@@ -181,6 +187,22 @@ class MainActivity : Activity() {
                 }
             }
         }
+        @JavascriptInterface
+        fun editVideoAudio(videoUri: String) {
+            runOnUiThread {
+                try {
+                    pendingVideoForAudio = Uri.parse(videoUri)
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "audio/*"
+                    }
+                    startActivityForResult(intent, requestEditAudio)
+                } catch (e: Exception) {
+                    jsCallback("onAudioEditError", JSONObject.quote(e.message ?: "Could not open audio picker."))
+                }
+            }
+        }
+
         @JavascriptInterface
         fun createVideo(title: String, script: String, durationSeconds: Int, aspectRatio: String) {
             if (!videoBusy.compareAndSet(false, true)) {
@@ -388,6 +410,72 @@ class MainActivity : Activity() {
         c.restore()
     }
 
+    private fun muxAudioIntoVideo(videoUri: Uri, audioUri: Uri): String {
+        val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
+        if (!dir.exists()) dir.mkdirs()
+        val output = File(dir, "safwan_edited_${System.currentTimeMillis()}.mp4")
+        val videoExtractor = MediaExtractor()
+        val audioExtractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        try {
+            videoExtractor.setDataSource(this, videoUri, null)
+            audioExtractor.setDataSource(this, audioUri, null)
+            var videoTrack = -1
+            var audioTrack = -1
+            var videoDurationUs = Long.MAX_VALUE
+            for (i in 0 until videoExtractor.trackCount) {
+                val format = videoExtractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    videoTrack = i
+                    if (format.containsKey(MediaFormat.KEY_DURATION)) videoDurationUs = format.getLong(MediaFormat.KEY_DURATION)
+                    break
+                }
+            }
+            for (i in 0 until audioExtractor.trackCount) {
+                val format = audioExtractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+                    audioTrack = i
+                    break
+                }
+            }
+            if (videoTrack < 0) throw IllegalStateException("Selected video has no video track.")
+            if (audioTrack < 0) throw IllegalStateException("Selected file has no supported audio track.")
+            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            videoExtractor.selectTrack(videoTrack)
+            audioExtractor.selectTrack(audioTrack)
+            val outVideoTrack = muxer.addTrack(videoExtractor.getTrackFormat(videoTrack))
+            val outAudioTrack = muxer.addTrack(audioExtractor.getTrackFormat(audioTrack))
+            muxer.start()
+            val buffer = ByteBuffer.allocate(1 shl 20)
+            val info = MediaCodec.BufferInfo()
+            fun copyTrack(extractor: MediaExtractor, outputTrack: Int, durationLimit: Long) {
+                extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                while (true) {
+                    buffer.clear()
+                    info.offset = 0
+                    info.size = extractor.readSampleData(buffer, 0)
+                    if (info.size < 0) break
+                    val time = extractor.sampleTime
+                    if (time < 0 || time > durationLimit) break
+                    info.presentationTimeUs = time
+                    info.flags = extractor.sampleFlags
+                    muxer?.writeSampleData(outputTrack, buffer, info)
+                    if (!extractor.advance()) break
+                }
+            }
+            copyTrack(videoExtractor, outVideoTrack, Long.MAX_VALUE)
+            copyTrack(audioExtractor, outAudioTrack, videoDurationUs)
+            muxer.stop()
+            val uri = copyToGallery(output, "SAFWAN KIDS — Audio Edited")
+            return uri
+        } finally {
+            try { muxer?.release() } catch (_: Exception) {}
+            videoExtractor.release()
+            audioExtractor.release()
+            if (output.exists()) output.delete()
+        }
+    }
+
     private fun copyToGallery(source: File, title: String): String {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
@@ -446,6 +534,23 @@ class MainActivity : Activity() {
             return
         }
         val uri = data.data!!
+        if (requestCode == requestEditAudio) {
+            val video = pendingVideoForAudio
+            pendingVideoForAudio = null
+            if (video == null) {
+                jsCallback("onAudioEditError", JSONObject.quote("Create a Long Video first."))
+                return
+            }
+            thread(name = "SafwanAudioMux") {
+                try {
+                    val savedUri = muxAudioIntoVideo(video, uri)
+                    jsCallback("onAudioEditReady", JSONObject.quote(savedUri))
+                } catch (e: Exception) {
+                    jsCallback("onAudioEditError", JSONObject.quote(e.message ?: "Audio editing failed."))
+                }
+            }
+            return
+        }
         try {
             when (requestCode) {
                 requestExportBackup -> {
