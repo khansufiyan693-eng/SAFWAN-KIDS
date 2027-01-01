@@ -83,7 +83,12 @@ function publishCurrentVideo(platform){
  window.AndroidTTS.publishVideo(uri,platform,title,description);
 }
 window.onPublisherConfigured=function(){$('publisherStatus').textContent='Publisher سیٹنگز محفوظ ہوگئیں۔';};
-window.onPublisherSettingsLoaded=function(data){if(data.url)$('publisherUrl').value=data.url;if(data.lastVideoUri)window.lastCreatedVideoUri=data.lastVideoUri;};
+window.onPublisherSettingsLoaded=function(data){if(data.url)$('publisherUrl').value=data.url;if(data.lastVideoUri)window.lastCreatedVideoUri=data.lastVideoUri;if(data.configured)publisherRefresh();};
+window.onPublisherHistory=function(data){
+ const remote=(data.items||[]).map(x=>({id:String(x.remote_id||''),title:x.title||'SAFWAN KIDS',url:x.remote_url||'',date:new Date(Number(x.created_at)||Date.now()).toISOString(),status:x.status||'published',platform:x.platform||'unknown',scriptId:null}));
+ remote.forEach(r=>{if(r.id&&!uploads.some(x=>x.platform===r.platform&&String(x.id)===r.id))uploads.push(r);});
+ uploads.sort((a,b)=>new Date(b.date)-new Date(a.date));localStorage.setItem('sk_uploads',JSON.stringify(uploads));renderUploads();
+};
 window.onPublisherConnectStarted=function(p){$('publisherStatus').textContent=p+' کی اجازت براؤزر میں مکمل کریں، پھر واپس آکر کنکشن چیک کریں۔';};
 window.onPublisherStatus=function(data){const list=data.connected||[],names=list.map(x=>x.platform).join(', ');$('publisherStatus').textContent=list.length?'Connected: '+names:'ابھی کوئی سوشل اکاؤنٹ کنیکٹ نہیں۔';};
 window.onPublisherError=function(message){$('publisherStatus').textContent='Publisher: '+(message||'نامعلوم خرابی');$('uploadStatus').textContent='اپلوڈ نہیں ہوا: '+(message||'نامعلوم خرابی');};
