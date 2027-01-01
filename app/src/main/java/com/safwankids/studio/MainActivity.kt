@@ -151,24 +151,24 @@ class MainActivity : Activity() {
                 val secret = settings.getString("publisher_secret", "").orEmpty()
                 if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
                 val uri = Uri.parse(uriText)
-                val size: Long
-                val input = when (uri.scheme) {
+                val fileInfo: Pair<Long, java.io.InputStream> = when (uri.scheme) {
                     "content" -> {
-                        size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
-                        contentResolver.openInputStream(uri)
+                        val length = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                        val stream = contentResolver.openInputStream(uri) ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
+                        Pair(length, stream)
                     }
                     "file" -> {
                         val file = File(uri.path ?: throw IllegalStateException("ویڈیو فائل کا راستہ نہیں ملا۔"))
-                        size = file.length()
-                        FileInputStream(file)
+                        Pair(file.length(), FileInputStream(file))
                     }
                     null -> {
                         val file = File(uriText)
-                        size = file.length()
-                        FileInputStream(file)
+                        Pair(file.length(), FileInputStream(file))
                     }
-                    else -> null
-                } ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
+                    else -> throw IllegalStateException("ویڈیو فائل کا فارمیٹ سپورٹ نہیں ہوتا۔")
+                }
+                val size = fileInfo.first
+                val input = fileInfo.second
                 if (size <= 0L || size > 500L * 1024L * 1024L) {
                     input.close()
                     throw IllegalStateException("MP4 فائل خالی ہے یا 500 MB سے بڑی ہے۔")
