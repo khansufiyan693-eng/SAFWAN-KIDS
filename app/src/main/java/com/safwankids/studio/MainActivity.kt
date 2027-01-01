@@ -262,7 +262,7 @@ class MainActivity : Activity() {
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
-                    engine.draw(frame + index * 10000, index, if (index == 0) title else scenes[index - 1])
+                    engine.draw(frame + index * 10000, index)
                     if (frame % 15 == 0) {
                         val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * baseSceneSeconds + frame / 15
                         jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / targetSeconds.coerceAtLeast(1))}")
