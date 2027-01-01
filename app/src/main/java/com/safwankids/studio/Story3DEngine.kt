@@ -22,12 +22,24 @@ internal class Story3DEngine(private val target:Surface, private val width:Int, 
  fun start(){
   display=EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); val d=display!!
   val ver=IntArray(2); check(EGL14.eglInitialize(d,ver,0,ver,1))
-  val attrs=intArrayOf(EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,EGL14.EGL_BLUE_SIZE,8,EGL14.EGL_ALPHA_SIZE,8,EGL14.EGL_RENDERABLE_TYPE,EGL14.EGL_OPENGL_ES2_BIT,EGL14.EGL_NONE)
+  // MediaRecorder input surfaces require an EGL config marked recordable.
+  // Without EGL_RECORDABLE_ANDROID, some devices fail at surface creation or
+  // produce an encoder surface that cannot accept rendered frames.
+  val eglRecordableAndroid = 0x3142
+  val attrs=intArrayOf(
+   EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,EGL14.EGL_BLUE_SIZE,8,EGL14.EGL_ALPHA_SIZE,8,
+   EGL14.EGL_RENDERABLE_TYPE,EGL14.EGL_OPENGL_ES2_BIT,
+   EGL14.EGL_SURFACE_TYPE,EGL14.EGL_WINDOW_BIT,
+   eglRecordableAndroid,1,
+   EGL14.EGL_NONE
+  )
   val cfgs=arrayOfNulls<android.opengl.EGLConfig>(1); val n=IntArray(1)
-  check(EGL14.eglChooseConfig(d,attrs,0,cfgs,0,1,n,0)&&n[0]>0)
+  check(EGL14.eglChooseConfig(d,attrs,0,cfgs,0,1,n,0)&&n[0]>0) { "No recordable EGL config is available (0x" + Integer.toHexString(EGL14.eglGetError()) + ")." }
   ctx=EGL14.eglCreateContext(d,cfgs[0],EGL14.EGL_NO_CONTEXT,intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION,2,EGL14.EGL_NONE),0)
+  check(ctx!=null && ctx!=EGL14.EGL_NO_CONTEXT) { "Could not create the OpenGL encoder context (0x" + Integer.toHexString(EGL14.eglGetError()) + ")." }
   win=EGL14.eglCreateWindowSurface(d,cfgs[0],target,intArrayOf(EGL14.EGL_NONE),0)
-  check(EGL14.eglMakeCurrent(d,win,win,ctx))
+  check(win!=null && win!=EGL14.EGL_NO_SURFACE) { "Could not attach the MediaRecorder surface to EGL (0x" + Integer.toHexString(EGL14.eglGetError()) + ")." }
+  check(EGL14.eglMakeCurrent(d,win,win,ctx)) { "Could not activate the MediaRecorder EGL surface (0x" + Integer.toHexString(EGL14.eglGetError()) + ")." }
   GLES20.glViewport(0,0,width,height); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE)
   program=link(VS,FS); aPos=GLES20.glGetAttribLocation(program,"aPos"); aNorm=GLES20.glGetAttribLocation(program,"aNorm")
   uMvp=GLES20.glGetUniformLocation(program,"uMvp");uModel=GLES20.glGetUniformLocation(program,"uModel");uColor=GLES20.glGetUniformLocation(program,"uColor")
