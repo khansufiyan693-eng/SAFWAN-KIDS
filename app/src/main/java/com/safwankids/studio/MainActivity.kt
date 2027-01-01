@@ -210,7 +210,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun createVideo(title: String, script: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
+        fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
                 return
@@ -223,12 +223,16 @@ class MainActivity : Activity() {
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
-                    renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(30, 600), aspectRatio)
+                    val isShort = kind.equals("Shorts", true)
+                    val safeDuration = if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
+                    val safeAspect = if (isShort) "9:16" else aspectRatio
+                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect)
                     val savedUri = if (kind.equals("Shorts", true)) {
                         val wav = File(dir, "short_voice_" + System.currentTimeMillis() + ".wav")
                         val aac = File(dir, "short_voice_" + System.currentTimeMillis() + ".m4a")
                         try {
-                            synthesizeVoiceToWav(scenes.joinToString(". "), language, wav)
+                            val spokenScript = voiceText.trim().ifBlank { throw IllegalStateException("اس شارٹ ویڈیو میں بولنے کے لیے مکالمہ یا بیانیہ موجود نہیں۔") }
+                            synthesizeVoiceToWav(spokenScript, language, wav)
                             encodeWavToAac(wav, aac)
                             muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
                         } finally { wav.delete(); aac.delete(); temp.delete() }
