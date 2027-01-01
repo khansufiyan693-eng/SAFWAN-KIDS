@@ -28,8 +28,8 @@ jobs:
           test -n "$WORKER_URL"
           test -n "$PUBLIC_MEDIA_BASE_URL"
           sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$D1_DATABASE_ID/g" wrangler.toml
-          sed -i "s#https://REPLACE_WITH_WORKER_DOMAIN#$WORKER_URL#g" wrangler.toml
-          sed -i "s#https://REPLACE_WITH_PUBLIC_R2_DOMAIN#$PUBLIC_MEDIA_BASE_URL#g" wrangler.toml
+          sed -i "s#REPLACE_WITH_WORKER_URL#$WORKER_URL#g" wrangler.toml
+          sed -i "s#REPLACE_WITH_PUBLIC_MEDIA_BASE_URL#$PUBLIC_MEDIA_BASE_URL#g" wrangler.toml
       - name: Apply database migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
