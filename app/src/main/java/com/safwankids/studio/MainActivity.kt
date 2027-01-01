@@ -336,6 +336,11 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
+            createVideo(title, script, voiceText, durationSeconds, aspectRatio, kind, language, "720p")
+        }
+
+        @JavascriptInterface
         fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
