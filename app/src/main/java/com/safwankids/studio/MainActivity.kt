@@ -213,8 +213,10 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun publisherRefresh() {
             thread(name = "SafwanPublisherStatus") {
-                try { jsCallback("onPublisherStatus", publisherRequest("/api/status", "GET").toString()) }
-                catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Status failed")) }
+                try {
+                    jsCallback("onPublisherStatus", publisherRequest("/api/status", "GET").toString())
+                    jsCallback("onPublisherHistory", publisherRequest("/api/history", "GET").toString())
+                } catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Status failed")) }
             }
         }
         @JavascriptInterface
