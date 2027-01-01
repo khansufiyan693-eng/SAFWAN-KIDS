@@ -34,7 +34,7 @@ internal class Story3DEngine(private val target:Surface, private val width:Int, 
   Matrix.perspectiveM(projection,0,45f,width.toFloat()/height,0.1f,80f)
   Matrix.setLookAtM(view,0,0f,4.1f,13f,0f,1.7f,0f,0f,1f,0f); Matrix.multiplyMM(vp,0,projection,0,view,0)
  }
- fun draw(frame:Int,scene:Int){
+ fun draw(frame:Int,scene:Int,presentationFrame:Int=frame){
   val t=frame/15f
   GLES20.glClearColor(0.42f,0.67f,0.91f,1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glUseProgram(program)
   shape(cube,0f,-0.25f,0f,18f,0.25f,18f,0.20f,0.58f,0.30f)
@@ -47,7 +47,7 @@ internal class Story3DEngine(private val target:Surface, private val width:Int, 
   }
   avatar(-3.1f,0.8f,t,0.98f,0.55f,0.68f);avatar(-1.05f,0.2f,t+0.6f,0.35f,0.78f,0.91f)
   avatar(1.05f,0.2f,t+1.2f,0.98f,0.75f,0.34f);avatar(3.1f,0.8f,t+1.8f,0.48f,0.86f,0.57f)
-  EGLExt.eglPresentationTimeANDROID(display!!,win!!,frame*1_000_000_000L/15L)
+  EGLExt.eglPresentationTimeANDROID(display!!,win!!,presentationFrame*1_000_000_000L/15L)
   check(EGL14.eglSwapBuffers(display,win)){"3D frame encoding failed"}
  }
  private fun avatar(x:Float,z:Float,t:Float,r:Float,g:Float,b:Float){
