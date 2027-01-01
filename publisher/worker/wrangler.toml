@@ -8,11 +8,7 @@ database_name = "safwan-kids-publisher"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "safwan-kids-media"
-
 [vars]
 APP_ORIGIN = "REPLACE_WITH_WORKER_URL"
-PUBLIC_MEDIA_BASE_URL = "REPLACE_WITH_PUBLIC_MEDIA_BASE_URL"
+SUPABASE_BUCKET = "safwan-kids-media"
 META_GRAPH_VERSION = "v25.0"
