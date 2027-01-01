@@ -7,6 +7,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.media.MediaCodecInfo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.Locale
 import android.view.ViewGroup
 import android.content.ClipData
@@ -205,7 +210,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun createVideo(title: String, script: String, durationSeconds: Int, aspectRatio: String) {
+        fun createVideo(title: String, script: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
                 return
@@ -219,8 +224,16 @@ class MainActivity : Activity() {
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
                     renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(30, 600), aspectRatio)
-                    val savedUri = copyToGallery(temp, safeTitle)
-                    jsCallback("onVideoReady", "\"${savedUri}\"")
+                    val savedUri = if (kind.equals("Shorts", true)) {
+                        val wav = File(dir, "short_voice_" + System.currentTimeMillis() + ".wav")
+                        val aac = File(dir, "short_voice_" + System.currentTimeMillis() + ".m4a")
+                        try {
+                            synthesizeVoiceToWav(scenes.joinToString(". "), language, wav)
+                            encodeWavToAac(wav, aac)
+                            muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
+                        } finally { wav.delete(); aac.delete(); temp.delete() }
+                    } else copyToGallery(temp, safeTitle)
+                    jsCallback("onVideoReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
                     jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
                 } finally {
@@ -401,6 +414,58 @@ class MainActivity : Activity() {
         c.translate(centerX - maxWidth / 2f, startY - 28f)
         layout.draw(c)
         c.restore()
+    }
+
+    private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
+        val latch=CountDownLatch(1); val error=AtomicReference<String?>(null); val id="short-"+System.currentTimeMillis()
+        runOnUiThread {
+            val engine=tts
+            if(engine==null || !ttsReady){error.set("Phone voice engine is not ready.");latch.countDown()}
+            else {
+                val locale=when(language){"ur"->Locale("ur","PK");"hi"->Locale("hi","IN");else->Locale("en","IN")}
+                val result=engine.setLanguage(locale)
+                if(result==TextToSpeech.LANG_MISSING_DATA || result==TextToSpeech.LANG_NOT_SUPPORTED){error.set("Install the selected language voice in Android settings.");latch.countDown()}
+                else {
+                    engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                        override fun onStart(utteranceId:String?){}
+                        override fun onDone(utteranceId:String?){if(utteranceId==id)latch.countDown()}
+                        @Deprecated("Deprecated in Android") override fun onError(utteranceId:String?){if(utteranceId==id){error.set("Voice synthesis failed.");latch.countDown()}}
+                        override fun onError(utteranceId:String?, errorCode:Int){if(utteranceId==id){error.set("Voice synthesis error $errorCode.");latch.countDown()}}
+                    })
+                    if(engine.synthesizeToFile(text,Bundle(),file,id)==TextToSpeech.ERROR){error.set("Could not start voice synthesis.");latch.countDown()}
+                }
+            }
+        }
+        if(!latch.await(180,TimeUnit.SECONDS))throw IllegalStateException("Voice generation timed out.")
+        error.get()?.let{throw IllegalStateException(it)}
+        if(!file.exists()||file.length()<48)throw IllegalStateException("Generated voice track is empty.")
+    }
+
+    private fun encodeWavToAac(wav:File,out:File){
+        val data=wav.readBytes()
+        fun u16(i:Int)=((data[i].toInt() and 255) or ((data[i+1].toInt() and 255) shl 8))
+        fun u32(i:Int)=((data[i].toInt() and 255) or ((data[i+1].toInt() and 255) shl 8) or ((data[i+2].toInt() and 255) shl 16) or ((data[i+3].toInt() and 255) shl 24))
+        var p=12;var start=-1;var size=0
+        while(p+8<=data.size){val tag=String(data,p,4,Charsets.US_ASCII);val n=u32(p+4);if(tag=="data"){start=p+8;size=minOf(n,data.size-start);break};p+=8+n+(n and 1)}
+        if(start<0)throw IllegalStateException("Could not read generated WAV audio.")
+        val channels=u16(22);val rate=u32(24);if(channels !in 1..2 || u16(34)!=16)throw IllegalStateException("Unsupported TTS audio format.")
+        val codec=MediaCodec.createEncoderByType("audio/mp4a-latm");var mux:MediaMuxer?=null;var track=-1;var started=false
+        try{
+            val fmt=MediaFormat.createAudioFormat("audio/mp4a-latm",rate,channels)
+            fmt.setInteger(MediaFormat.KEY_AAC_PROFILE,MediaCodecInfo.CodecProfileLevel.AACObjectLC);fmt.setInteger(MediaFormat.KEY_BIT_RATE,96000);fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,16384)
+            codec.configure(fmt,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);codec.start();mux=MediaMuxer(out.absolutePath,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val info=MediaCodec.BufferInfo();var offset=start;val end=start+size;var inputDone=false;var outputDone=false
+            while(!outputDone){
+                if(!inputDone){val ix=codec.dequeueInputBuffer(10000);if(ix>=0){val b=codec.getInputBuffer(ix)!!;b.clear();val n=minOf(b.remaining(),end-offset)
+                    if(n>0){b.put(data,offset,n);val pts=(offset-start).toLong()*1000000L/(rate.toLong()*channels*2L);codec.queueInputBuffer(ix,0,n,pts,0);offset+=n}
+                    else{codec.queueInputBuffer(ix,0,0,size.toLong()*1000000L/(rate.toLong()*channels*2L),MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true}}}
+                var ox=codec.dequeueOutputBuffer(info,10000)
+                while(ox>=0){val b=codec.getOutputBuffer(ox)!!;if(info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0&&info.size>0){if(!started)throw IllegalStateException("AAC output format unavailable.");b.position(info.offset);b.limit(info.offset+info.size);mux!!.writeSampleData(track,b,info)}
+                    if(info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0)outputDone=true;codec.releaseOutputBuffer(ox,false);ox=codec.dequeueOutputBuffer(info,0)}
+                if(ox==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED&&!started){track=mux!!.addTrack(codec.outputFormat);mux.start();started=true}
+            }
+            if(!started)throw IllegalStateException("AAC encoding did not produce audio.");mux.stop()
+        }finally{try{codec.stop()}catch(_:Exception){};codec.release();try{mux?.release()}catch(_:Exception){}}
     }
 
     private fun muxAudioIntoVideo(videoUri: Uri, audioUri: Uri): String {
