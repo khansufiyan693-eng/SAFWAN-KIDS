@@ -151,7 +151,12 @@ class MainActivity : Activity() {
                 val secret = settings.getString("publisher_secret", "").orEmpty()
                 if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
                 val uri = Uri.parse(uriText)
-                val input = contentResolver.openInputStream(uri) ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
+                val input = when (uri.scheme) {
+                    "content" -> contentResolver.openInputStream(uri)
+                    "file" -> uri.path?.let { FileInputStream(File(it)) }
+                    null -> FileInputStream(File(uriText))
+                    else -> null
+                } ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
                 val boundary = "Safwan" + System.currentTimeMillis().toString()
                 conn = (URL(base + "/api/publish?platform=" + platform).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"; connectTimeout = 30000; readTimeout = 600000; doOutput = true
