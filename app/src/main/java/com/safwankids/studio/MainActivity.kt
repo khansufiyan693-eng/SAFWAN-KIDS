@@ -422,7 +422,7 @@ class MainActivity : Activity() {
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
-                    engine.draw(frame + index * 10000, index)
+                    engine.draw(frame + index * 10000, index, elapsedSeconds * 15 + frame)
                     if (frame % 15 == 0) {
                         val completed = elapsedSeconds + frame / 15
                         val percent = (completed * 95 / targetSeconds.coerceAtLeast(1)).coerceIn(1, 95)
@@ -435,7 +435,32 @@ class MainActivity : Activity() {
             jsCallback("onVideoProgress", "96")
             engine.stop()
             engine = null
+            // MediaRecorder finalizes the MP4 container here. Do not report success
+            // until stop() has completed and the file contains a readable video track.
             recorder.stop()
+            jsCallback("onVideoProgress", "97")
+            if (!file.exists() || file.length() < 4096L) {
+                throw IllegalStateException("MP4 finalization produced an empty or incomplete file.")
+            }
+            val checkExtractor = MediaExtractor()
+            try {
+                checkExtractor.setDataSource(file.absolutePath)
+                var hasVideoTrack = false
+                var durationUs = 0L
+                for (track in 0 until checkExtractor.trackCount) {
+                    val format = checkExtractor.getTrackFormat(track)
+                    if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                        hasVideoTrack = true
+                        durationUs = format.getLong(MediaFormat.KEY_DURATION)
+                        break
+                    }
+                }
+                if (!hasVideoTrack || durationUs <= 0L) {
+                    throw IllegalStateException("Final MP4 has no valid video track or duration.")
+                }
+            } finally {
+                checkExtractor.release()
+            }
             jsCallback("onVideoProgress", "97")
         } finally {
             try { engine?.stop() } catch (_: Exception) {}
@@ -686,6 +711,9 @@ class MainActivity : Activity() {
     }
 
     private fun copyToGallery(source: File, title: String): String {
+        if (!source.exists() || source.length() < 4096L) {
+            throw IllegalStateException("Final MP4 is missing or incomplete; it was not added to Gallery.")
+        }
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
@@ -695,14 +723,25 @@ class MainActivity : Activity() {
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Could not save video to Gallery.")
-            contentResolver.openOutputStream(uri)?.use { out -> FileInputStream(source).use { it.copyTo(out) } }
-                ?: throw IllegalStateException("Could not write video to Gallery.")
-            values.clear()
-            values.put(MediaStore.Video.Media.IS_PENDING, 0)
-            contentResolver.update(uri, values, null, null)
-            source.delete()
-            return uri.toString()
+                ?: throw IllegalStateException("Could not create a Gallery entry for the MP4.")
+            try {
+                val copied = contentResolver.openOutputStream(uri, "w")?.use { out ->
+                    FileInputStream(source).use { input ->
+                        val count = input.copyTo(out)
+                        out.flush()
+                        count
+                    }
+                } ?: throw IllegalStateException("Could not open the Gallery file for writing.")
+                if (copied < 4096L) throw IllegalStateException("Gallery received an incomplete MP4 file.")
+                val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                val updated = contentResolver.update(uri, ready, null, null)
+                if (updated <= 0) throw IllegalStateException("Android did not finalize the video in Gallery.")
+                source.delete()
+                return uri.toString()
+            } catch (e: Exception) {
+                try { contentResolver.delete(uri, null, null) } catch (_: Exception) {}
+                throw e
+            }
         }
         MediaScannerConnection.scanFile(this, arrayOf(source.absolutePath), arrayOf("video/mp4"), null)
         return source.absolutePath
