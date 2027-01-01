@@ -42,7 +42,7 @@ function updateDurationOptions(){
 }
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveCurrent(){if(!window.currentStory)return;saved.unshift(window.currentStory);localStorage.setItem('sk_saved',JSON.stringify(saved));alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ محفوظ ہوگیا'})[currentAppLanguage()])}
+function saveCurrent(){if(!window.currentStory)return;if(window.currentStory.id&&saved.some(s=>s.id===window.currentStory.id)){alert(({en:'This script is already saved.',hi:'यह स्क्रिप्ट पहले से सेव है।',ur:'یہ اسکرپٹ پہلے ہی محفوظ ہے۔'})[currentAppLanguage()]);return;}const item={...window.currentStory,id:window.currentStory.id||('sk_'+Date.now()+'_'+Math.random().toString(36).slice(2,8))};window.currentStory=item;saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();renderUploadScriptOptions();alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ محفوظ ہوگیا'})[currentAppLanguage()])}
 function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
 function renderSaved(){
  const empty={en:'No scripts saved yet.',hi:'अभी कोई स्क्रिप्ट सेव नहीं है।',ur:'ابھی کوئی اسکرپٹ محفوظ نہیں۔'}[currentAppLanguage()];
