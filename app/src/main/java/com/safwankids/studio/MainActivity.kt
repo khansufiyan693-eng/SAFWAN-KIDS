@@ -347,6 +347,7 @@ class MainActivity : Activity() {
                 return
             }
             thread(name = "SafwanVideoRender") {
+                var videoStage = "preparing video"
                 try {
                     val safeTitle = title.ifBlank { "SAFWAN KIDS Story" }.take(90)
                     val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(30)
@@ -357,8 +358,11 @@ class MainActivity : Activity() {
                     val isShort = kind.equals("Shorts", true)
                     val safeDuration = if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
                     val safeAspect = if (isShort) "9:16" else aspectRatio
+                    videoStage = "rendering frames"
                     renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
+                    jsCallback("onVideoProgress", "98")
                     val savedUri = if (kind.equals("Shorts", true)) {
+                        videoStage = "creating voice and combining audio"
                         val wav = File(dir, "short_voice_" + System.currentTimeMillis() + ".wav")
                         val aac = File(dir, "short_voice_" + System.currentTimeMillis() + ".m4a")
                         try {
@@ -367,11 +371,16 @@ class MainActivity : Activity() {
                             encodeWavToAac(wav, aac)
                             muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
                         } finally { wav.delete(); aac.delete(); temp.delete() }
-                    } else copyToGallery(temp, safeTitle)
+                    } else {
+                        videoStage = "saving MP4 to Gallery"
+                        copyToGallery(temp, safeTitle)
+                    }
+                    jsCallback("onVideoProgress", "100")
                     settings.edit().putString("last_video_uri", savedUri).apply()
                 jsCallback("onVideoReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
-                    jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+                    val detail = "$videoStage: ${e.message ?: e.javaClass.simpleName}"
+                    jsCallback("onVideoError", "\"${detail.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
                 } finally {
                     videoBusy.set(false)
                 }
@@ -408,21 +417,26 @@ class MainActivity : Activity() {
             val baseSceneSeconds = availableSeconds / scenes.size
             val extraSceneSeconds = availableSeconds % scenes.size
             val frameMs = 1000L / 15L
+            var elapsedSeconds = 0
             for (index in 0 until total) {
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
                     engine.draw(frame + index * 10000, index)
                     if (frame % 15 == 0) {
-                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * baseSceneSeconds + frame / 15
-                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / targetSeconds.coerceAtLeast(1))}")
+                        val completed = elapsedSeconds + frame / 15
+                        val percent = (completed * 95 / targetSeconds.coerceAtLeast(1)).coerceIn(1, 95)
+                        jsCallback("onVideoProgress", "$percent")
                     }
                     Thread.sleep(frameMs)
                 }
+                elapsedSeconds += duration
             }
+            jsCallback("onVideoProgress", "96")
             engine.stop()
             engine = null
             recorder.stop()
+            jsCallback("onVideoProgress", "97")
         } finally {
             try { engine?.stop() } catch (_: Exception) {}
             try { recorder.reset() } catch (_: Exception) {}
