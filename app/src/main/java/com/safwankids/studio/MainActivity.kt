@@ -207,7 +207,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String) {
+    // Encodes the selected aspect ratio while fitting the portrait-designed scene without stretching.\n    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
         try {
