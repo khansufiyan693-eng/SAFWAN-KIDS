@@ -214,7 +214,12 @@ class MainActivity : Activity() {
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            val videoSize = when (aspectRatio) {\n                "16:9" -> Pair(1280, 720)\n                "1:1" -> Pair(720, 720)\n                else -> Pair(720, 1280)\n            }\n            recorder.setVideoSize(videoSize.first, videoSize.second)
+            val videoSize = when (aspectRatio) {
+                "16:9" -> Pair(1280, 720)
+                "1:1" -> Pair(720, 720)
+                else -> Pair(720, 1280)
+            }
+            recorder.setVideoSize(videoSize.first, videoSize.second)
             recorder.setVideoFrameRate(15)
             recorder.setVideoEncodingBitRate(2_500_000)
             recorder.setOutputFile(file.absolutePath)
@@ -261,7 +266,12 @@ class MainActivity : Activity() {
     }
 
     private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, activeSpeaker: String?) {
-        c.drawColor(Color.rgb(18, 22, 45))\n        val scale = min(c.width / 720f, c.height / 1280f)\n        c.save()\n        c.translate((c.width - 720f * scale) / 2f, (c.height - 1280f * scale) / 2f)\n        c.scale(scale, scale)\n        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        c.drawColor(Color.rgb(18, 22, 45))
+        val scale = min(c.width / 720f, c.height / 1280f)
+        c.save()
+        c.translate((c.width - 720f * scale) / 2f, (c.height - 1280f * scale) / 2f)
+        c.scale(scale, scale)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 720f, 1280f, p)
         p.shader = null
