@@ -175,7 +175,8 @@ function chooseStoryOption(index){
   return lines.join('\n');
  });
  const text=scenes.join('\n\n');
- window.currentStory={title:option.title,kind:$('kind').value,cast:option.cast||[],text,date:new Date().toLocaleString(),language:currentAppLanguage(),source:'Gemini AI',durationSeconds:window.pendingStoryDuration,scenes:option.scenes};
+ const voiceText=(option.scenes||[]).flatMap(scene=>[scene.narration||'',...(scene.dialogue||[]).map(line=>line.line||'')]).map(s=>s.trim()).filter(Boolean).join('\n')||option.synopsis||option.title;
+ window.currentStory={title:option.title,kind:$('kind').value,cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:currentAppLanguage(),source:'Gemini AI',durationSeconds:window.pendingStoryDuration,scenes:option.scenes};
  $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 مکمل MP4 ویڈیو بنائیں</button><span id="videoStatus" class="muted"></span></div></div>';
  $('aiStatus').textContent='منتخب کہانی مکمل اسکرپٹ کے ساتھ تیار ہے ✓';
 }
@@ -189,7 +190,7 @@ function createStoryVideo(){
  $('videoStatus').textContent='Preparing video…';
  const selectedKind=window.currentStory.kind||$('kind').value; const length=Math.min(parseInt(window.currentStory.durationSeconds||$('storyDuration').value||'180',10),selectedKind==='Shorts'?60:600);
  const aspect=$('storyAspect')?$('storyAspect').value:'9:16';
- window.AndroidTTS.createVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,length,aspect,selectedKind,currentAppLanguage());
+ window.AndroidTTS.createVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,window.currentStory.voiceText||window.currentStory.title,length,aspect,selectedKind,currentAppLanguage());
  window.pendingVideoKind=window.currentStory.kind;
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
