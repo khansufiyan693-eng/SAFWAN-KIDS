@@ -336,7 +336,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
+        fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
                 return
@@ -352,7 +352,7 @@ class MainActivity : Activity() {
                     val isShort = kind.equals("Shorts", true)
                     val safeDuration = if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
                     val safeAspect = if (isShort) "9:16" else aspectRatio
-                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect)
+                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
                     val savedUri = if (kind.equals("Shorts", true)) {
                         val wav = File(dir, "short_voice_" + System.currentTimeMillis() + ".wav")
                         val aac = File(dir, "short_voice_" + System.currentTimeMillis() + ".m4a")
@@ -375,7 +375,7 @@ class MainActivity : Activity() {
     }
 
     // Encodes the selected aspect ratio while fitting the portrait-designed scene without stretching.
-    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String) {
+    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String, quality: String) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
         var engine: Story3DEngine? = null
@@ -383,14 +383,15 @@ class MainActivity : Activity() {
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+            val base = if (quality.equals("1080p", true)) 1080 else 720
             val videoSize = when (aspectRatio) {
-                "16:9" -> Pair(1280, 720)
-                "1:1" -> Pair(720, 720)
-                else -> Pair(720, 1280)
+                "16:9" -> if (base == 1080) Pair(1920, 1080) else Pair(1280, 720)
+                "1:1" -> Pair(base, base)
+                else -> if (base == 1080) Pair(1080, 1920) else Pair(720, 1280)
             }
             recorder.setVideoSize(videoSize.first, videoSize.second)
             recorder.setVideoFrameRate(15)
-            recorder.setVideoEncodingBitRate(4_000_000)
+            recorder.setVideoEncodingBitRate(if (base == 1080) 8_000_000 else 4_000_000)
             recorder.setOutputFile(file.absolutePath)
             recorder.prepare()
             surface = recorder.surface
