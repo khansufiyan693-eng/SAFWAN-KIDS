@@ -79,6 +79,7 @@ function publishCurrentVideo(platform){
  window.AndroidTTS.publishVideo(uri,platform,title,$('publishDescription').value.trim()||(script?.text||''));
 }
 window.onPublisherConfigured=function(){$('publisherStatus').textContent='Publisher سیٹنگز محفوظ ہوگئیں۔';};
+window.onPublisherSettingsLoaded=function(data){if(data.url)$('publisherUrl').value=data.url;if(data.lastVideoUri)window.lastCreatedVideoUri=data.lastVideoUri;};
 window.onPublisherConnectStarted=function(p){$('publisherStatus').textContent=p+' کی اجازت براؤزر میں مکمل کریں، پھر واپس آکر کنکشن چیک کریں۔';};
 window.onPublisherStatus=function(data){const list=data.connected||[],names=list.map(x=>x.platform).join(', ');$('publisherStatus').textContent=list.length?'Connected: '+names:'ابھی کوئی سوشل اکاؤنٹ کنیکٹ نہیں۔';};
 window.onPublisherError=function(message){$('publisherStatus').textContent='Publisher: '+(message||'نامعلوم خرابی');$('uploadStatus').textContent='اپلوڈ نہیں ہوا: '+(message||'نامعلوم خرابی');};
@@ -241,9 +242,10 @@ window.onVideoReady=function(uri){
  alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');
 };
 window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
-window.onAudioEditReady=function(uri){const el=$('videoStatus');if(el)el.textContent='Audio added — edited video saved to Gallery ✓';alert('Audio has been added to your Long Video. The edited MP4 is saved in Gallery.');};
+window.onAudioEditReady=function(uri){window.lastCreatedVideoUri=uri;const el=$('videoStatus');if(el)el.textContent='Audio added — edited video saved to Gallery ✓';alert('Audio has been added to your Long Video. The edited MP4 is saved in Gallery.');};
 window.onAudioEditError=function(message){alert('Audio edit failed: '+(message||'Please try another audio file.'));};
 
+window.addEventListener('load',function(){if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();});
 function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';document.getElementById('language').value=l;setLanguage(l);}
 
 restoreLanguage();renderNovelList();renderUploadScriptOptions();
