@@ -11,6 +11,7 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "1.3.0"
+        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
