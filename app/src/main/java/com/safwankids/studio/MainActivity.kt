@@ -234,6 +234,7 @@ class MainActivity : Activity() {
     private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
+        var engine: Story3DEngine? = null
         try {
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -245,44 +246,35 @@ class MainActivity : Activity() {
             }
             recorder.setVideoSize(videoSize.first, videoSize.second)
             recorder.setVideoFrameRate(15)
-            recorder.setVideoEncodingBitRate(2_500_000)
+            recorder.setVideoEncodingBitRate(4_000_000)
             recorder.setOutputFile(file.absolutePath)
             recorder.prepare()
             surface = recorder.surface
             recorder.start()
+            engine = Story3DEngine(surface, videoSize.first, videoSize.second)
+            engine.start()
             val total = scenes.size + 1
             val availableSeconds = (targetSeconds - 2).coerceAtLeast(scenes.size * 2)
             val baseSceneSeconds = availableSeconds / scenes.size
             val extraSceneSeconds = availableSeconds % scenes.size
-            val sceneSeconds = baseSceneSeconds
             val frameMs = 1000L / 15L
             for (index in 0 until total) {
-                val text = if (index == 0) title else scenes[index - 1]
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
-                val dialogueSpeakers = Regex("(?m)^(Hania|Ammar Khan|Safwan|Zaidan):")
-                    .findAll(text).map { it.groupValues[1] }.toList()
                 for (frame in 0 until frames) {
-                    val activeSpeaker = if (dialogueSpeakers.isEmpty()) null else {
-                        val speakerIndex = ((frame.toLong() * dialogueSpeakers.size) / frames.coerceAtLeast(1))
-                            .toInt().coerceIn(0, dialogueSpeakers.lastIndex)
-                        dialogueSpeakers[speakerIndex]
-                    }
-                    val canvas = surface.lockCanvas(null)
-                    try {
-                        drawStoryFrame(canvas, text, index, frame, total, activeSpeaker)
-                    } finally {
-                        surface.unlockCanvasAndPost(canvas)
-                    }
+                    engine.draw(frame + index * 10000, index, if (index == 0) title else scenes[index - 1])
                     if (frame % 15 == 0) {
-                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * sceneSeconds + frame / 15
-                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / (scenes.size * sceneSeconds + 2))}")
+                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * baseSceneSeconds + frame / 15
+                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / targetSeconds.coerceAtLeast(1))}")
                     }
                     Thread.sleep(frameMs)
                 }
             }
+            engine.stop()
+            engine = null
             recorder.stop()
         } finally {
+            try { engine?.stop() } catch (_: Exception) {}
             try { recorder.reset() } catch (_: Exception) {}
             recorder.release()
             surface?.release()
