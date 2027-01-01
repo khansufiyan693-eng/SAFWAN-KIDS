@@ -182,6 +182,13 @@ class MainActivity : Activity() {
 
     private val voiceBridge = object {
         @JavascriptInterface
+        fun loadPublisherSettings() {
+            val data = JSONObject()
+                .put("url", settings.getString("publisher_url", ""))
+                .put("lastVideoUri", settings.getString("last_video_uri", ""))
+            jsCallback("onPublisherSettingsLoaded", data.toString())
+        }
+        @JavascriptInterface
         fun savePublisherSettings(baseUrl: String, pairingSecret: String) {
             val clean = baseUrl.trim().trimEnd('/')
             if (!clean.startsWith("https://") || pairingSecret.isBlank()) {
@@ -333,7 +340,8 @@ class MainActivity : Activity() {
                             muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
                         } finally { wav.delete(); aac.delete(); temp.delete() }
                     } else copyToGallery(temp, safeTitle)
-                    jsCallback("onVideoReady", JSONObject.quote(savedUri))
+                    settings.edit().putString("last_video_uri", savedUri).apply()
+                jsCallback("onVideoReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
                     jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
                 } finally {
@@ -702,6 +710,7 @@ class MainActivity : Activity() {
             thread(name = "SafwanAudioMux") {
                 try {
                     val savedUri = muxAudioIntoVideo(video, uri)
+                    settings.edit().putString("last_video_uri", savedUri).apply()
                     jsCallback("onAudioEditReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
                     jsCallback("onAudioEditError", JSONObject.quote(e.message ?: "Audio editing failed."))
