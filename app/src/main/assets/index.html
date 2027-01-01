@@ -69,14 +69,18 @@ function publisherRefresh(){
  $('publisherStatus').textContent='اکاؤنٹس چیک ہو رہے ہیں…';window.AndroidTTS.publisherRefresh();
 }
 function publishCurrentVideo(platform){
- const uri=window.lastCreatedVideoUri,title=$('ytTitle').value.trim()||(window.currentStory?.title||'SAFWAN KIDS'),sid=$('uploadScript').value;
+ const uri=window.lastCreatedVideoUri,sid=$('uploadScript').value;
  if(!uri){$('uploadStatus').textContent='پہلے ویڈیو بنائیں تاکہ MP4 تیار ہو۔';return;}
  if(!window.AndroidTTS?.publishVideo){$('uploadStatus').textContent='براہِ راست اپلوڈ Android APK میں دستیاب ہے۔';return;}
  const script=sid?saved.find(x=>x.id===sid):window.currentStory;
  if(sid&&!script){$('uploadStatus').textContent='اسکرپٹ دوبارہ منتخب کریں۔';return;}
  if(uploads.some(x=>x.scriptId&&script&&x.scriptId===script.id&&x.platform===platform)){$('uploadStatus').textContent='یہ اسکرپٹ اس پلیٹ فارم پر پہلے ہی اپلوڈ ہے۔';return;}
+ const title=$('ytTitle').value.trim()||(script?.title||window.currentStory?.title||'SAFWAN KIDS');
+ const baseDescription=$('publishDescription').value.trim()||(script?.text||'');
+ const tags=platform==='youtube'?'#SAFWANKIDS #KidsStories #UrduStories':platform==='instagram'?'#SAFWANKIDS #Reels #KidsStories':'#SAFWANKIDS #FacebookReels #KidsStories';
+ const description=(baseDescription+'\\n\\n'+tags).trim();
  $('uploadStatus').textContent=platform+' پر اپلوڈ ہو رہا ہے؛ ایپ بند نہ کریں…';
- window.AndroidTTS.publishVideo(uri,platform,title,$('publishDescription').value.trim()||(script?.text||''));
+ window.AndroidTTS.publishVideo(uri,platform,title,description);
 }
 window.onPublisherConfigured=function(){$('publisherStatus').textContent='Publisher سیٹنگز محفوظ ہوگئیں۔';};
 window.onPublisherSettingsLoaded=function(data){if(data.url)$('publisherUrl').value=data.url;if(data.lastVideoUri)window.lastCreatedVideoUri=data.lastVideoUri;};
