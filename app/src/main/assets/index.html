@@ -78,7 +78,7 @@ function publishCurrentVideo(platform){
  const title=$('ytTitle').value.trim()||(script?.title||window.currentStory?.title||'SAFWAN KIDS');
  const baseDescription=$('publishDescription').value.trim()||(script?.text||'');
  const tags=platform==='youtube'?'#SAFWANKIDS #KidsStories #UrduStories':platform==='instagram'?'#SAFWANKIDS #Reels #KidsStories':'#SAFWANKIDS #FacebookReels #KidsStories';
- const description=(baseDescription+'\\n\\n'+tags).trim();
+ const description=(baseDescription+'\n\n'+tags).trim();
  $('uploadStatus').textContent=platform+' پر اپلوڈ ہو رہا ہے؛ ایپ بند نہ کریں…';
  window.AndroidTTS.publishVideo(uri,platform,title,description);
 }
