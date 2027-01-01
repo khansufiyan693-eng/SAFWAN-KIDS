@@ -18,6 +18,7 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import android.media.MediaRecorder
 import android.media.MediaExtractor
+import android.media.MediaCodec
 import android.media.MediaMuxer
 import android.media.MediaFormat
 import java.nio.ByteBuffer
