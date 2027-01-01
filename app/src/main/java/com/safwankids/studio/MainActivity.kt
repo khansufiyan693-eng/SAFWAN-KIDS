@@ -7,6 +7,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.media.MediaCodecInfo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.Locale
 import android.view.ViewGroup
 import android.content.ClipData
@@ -17,6 +22,11 @@ import android.net.Uri
 import org.json.JSONObject
 import java.io.BufferedReader
 import android.media.MediaRecorder
+import android.media.MediaExtractor
+import android.media.MediaCodec
+import android.media.MediaMuxer
+import android.media.MediaFormat
+import java.nio.ByteBuffer
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -48,6 +58,8 @@ class MainActivity : Activity() {
     private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
+    private val requestEditAudio = 7103
+    private var pendingVideoForAudio: Uri? = null
 
     private fun jsCallback(name: String, payload: String) {
         runOnUiThread {
@@ -64,17 +76,19 @@ class MainActivity : Activity() {
         thread(name = "SafwanGemini") {
             var connection: HttpURLConnection? = null
             try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + Uri.encode(key))
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/interactions")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
-                    readTimeout = 60000
+                    readTimeout = 180000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("x-goog-api-key", key)
                 }
-                val body = JSONObject().put("contents", org.json.JSONArray().put(
-                    JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
-                )).put("generationConfig", JSONObject().put("temperature", 0.85).put("maxOutputTokens", 4096))
+                val body = JSONObject()
+                    .put("model", "gemini-3.5-flash-lite")
+                    .put("input", prompt)
+                    .put("store", false)
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -84,17 +98,156 @@ class MainActivity : Activity() {
                     throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Gemini request failed (HTTP $code).")
                 }
                 val response = JSONObject(raw)
-                val text = response.optJSONArray("candidates")?.optJSONObject(0)
-                    ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-                    ?: throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
-                jsCallback("onGeminiStory", JSONObject.quote(text))
+                var outputText = response.optString("output_text", "")
+                val steps = response.optJSONArray("steps")
+                if (outputText.isBlank() && steps != null) {
+                    val collected = StringBuilder()
+                    for (i in 0 until steps.length()) {
+                        val step = steps.optJSONObject(i) ?: continue
+                        if (step.optString("type") != "model_output") continue
+                        val content = step.optJSONArray("content") ?: continue
+                        for (j in 0 until content.length()) {
+                            val item = content.optJSONObject(j) ?: continue
+                            if (item.optString("type") == "text") collected.append(item.optString("text"))
+                        }
+                    }
+                    outputText = collected.toString()
+                }
+                if (outputText.isBlank()) throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
+                jsCallback("onGeminiStory", JSONObject.quote(outputText))
             } catch (e: Exception) {
                 jsCallback("onGeminiError", JSONObject.quote(e.message ?: "AI story generation failed."))
             } finally { connection?.disconnect() }
         }
     }
 
+    private fun publisherRequest(path: String, method: String, body: JSONObject? = null): JSONObject {
+        val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
+        val secret = settings.getString("publisher_secret", "").orEmpty()
+        if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher Worker URL اور Pairing Secret محفوظ کریں۔")
+        val conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 20000
+            readTimeout = 180000
+            setRequestProperty("Authorization", "Bearer " + secret)
+            if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8") }
+        }
+        try {
+            if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", raw.ifBlank { "HTTP $code" }) }
+            if (code !in 200..299) throw IllegalStateException(result.optString("error", "Publisher HTTP $code"))
+            return result
+        } finally { conn.disconnect() }
+    }
+
+    private fun publishVideoFile(uriText: String, platform: String, title: String, description: String) {
+        thread(name = "SafwanPublisher") {
+            var conn: HttpURLConnection? = null
+            try {
+                val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
+                val secret = settings.getString("publisher_secret", "").orEmpty()
+                if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
+                val uri = Uri.parse(uriText)
+                val fileInfo: Pair<Long, java.io.InputStream> = when (uri.scheme) {
+                    "content" -> {
+                        val length = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                        val stream = contentResolver.openInputStream(uri) ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
+                        Pair(length, stream)
+                    }
+                    "file" -> {
+                        val file = File(uri.path ?: throw IllegalStateException("ویڈیو فائل کا راستہ نہیں ملا۔"))
+                        Pair(file.length(), FileInputStream(file))
+                    }
+                    null -> {
+                        val file = File(uriText)
+                        Pair(file.length(), FileInputStream(file))
+                    }
+                    else -> throw IllegalStateException("ویڈیو فائل کا فارمیٹ سپورٹ نہیں ہوتا۔")
+                }
+                val size = fileInfo.first
+                val input = fileInfo.second
+                if (size <= 0L || size > 500L * 1024L * 1024L) {
+                    input.close()
+                    throw IllegalStateException("MP4 فائل خالی ہے یا 500 MB سے بڑی ہے۔")
+                }
+                val endpoint = base + "/api/publish?platform=" + platform +
+                    "&title=" + Uri.encode(title.ifBlank { "SAFWAN KIDS" }.take(100)) +
+                    "&description=" + Uri.encode(description.take(5000))
+                conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 30000
+                    readTimeout = 600000
+                    doOutput = true
+                    setFixedLengthStreamingMode(size)
+                    setRequestProperty("Authorization", "Bearer " + secret)
+                    setRequestProperty("Content-Type", "video/mp4")
+                    setRequestProperty("X-Video-Size", size.toString())
+                }
+                conn.outputStream.use { out ->
+                    input.use { src -> val buffer = ByteArray(64 * 1024); while (true) { val n = src.read(buffer); if (n < 0) break; out.write(buffer, 0, n) } }
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", raw.ifBlank { "HTTP $code" }) }
+                if (code !in 200..299 || !result.optBoolean("ok", false)) throw IllegalStateException(result.optString("error", "Upload failed (HTTP $code)"))
+                jsCallback("onPublisherResult", result.toString())
+            } catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Upload failed")) }
+            finally { conn?.disconnect() }
+        }
+    }
+
     private val voiceBridge = object {
+        @JavascriptInterface
+        fun loadPublisherSettings() {
+            val data = JSONObject()
+                .put("url", settings.getString("publisher_url", ""))
+                .put("lastVideoUri", settings.getString("last_video_uri", ""))
+                .put("configured", !settings.getString("publisher_secret", "").isNullOrBlank())
+            jsCallback("onPublisherSettingsLoaded", data.toString())
+        }
+        @JavascriptInterface
+        fun savePublisherSettings(baseUrl: String, pairingSecret: String) {
+            val clean = baseUrl.trim().trimEnd('/')
+            if (!clean.startsWith("https://") || pairingSecret.isBlank()) {
+                jsCallback("onPublisherError", JSONObject.quote("Worker کا HTTPS URL اور Pairing Secret درج کریں۔"))
+                return
+            }
+            settings.edit().putString("publisher_url", clean).putString("publisher_secret", pairingSecret.trim()).apply()
+            jsCallback("onPublisherConfigured", "true")
+        }
+        @JavascriptInterface
+        fun publisherConnect(platform: String) {
+            thread(name = "SafwanPublisherOAuth") {
+                try {
+                    val result = publisherRequest("/oauth/start", "POST", JSONObject().put("platform", platform))
+                    val link = result.optString("url")
+                    if (!link.startsWith("https://")) throw IllegalStateException("OAuth link موصول نہیں ہوا۔")
+                    runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                    jsCallback("onPublisherConnectStarted", JSONObject.quote(platform))
+                } catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Connect failed")) }
+            }
+        }
+        @JavascriptInterface
+        fun publisherRefresh() {
+            thread(name = "SafwanPublisherStatus") {
+                try {
+                    jsCallback("onPublisherStatus", publisherRequest("/api/status", "GET").toString())
+                    jsCallback("onPublisherHistory", publisherRequest("/api/history", "GET").toString())
+                } catch (e: Exception) { jsCallback("onPublisherError", JSONObject.quote(e.message ?: "Status failed")) }
+            }
+        }
+        @JavascriptInterface
+        fun publishVideo(uri: String, platform: String, title: String, description: String) {
+            if (platform !in listOf("youtube", "facebook", "instagram")) {
+                jsCallback("onPublisherError", JSONObject.quote("غلط پلیٹ فارم منتخب ہوا۔"))
+                return
+            }
+            publishVideoFile(uri, platform, title, description)
+        }
         @JavascriptInterface
         fun saveGeminiKey(key: String) { settings.edit().putString("gemini_api_key", key.trim()).apply() }
         @JavascriptInterface
@@ -167,7 +320,23 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface
-        fun createVideo(title: String, script: String) {
+        fun editVideoAudio(videoUri: String) {
+            runOnUiThread {
+                try {
+                    pendingVideoForAudio = Uri.parse(videoUri)
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "audio/*"
+                    }
+                    startActivityForResult(intent, requestEditAudio)
+                } catch (e: Exception) {
+                    jsCallback("onAudioEditError", JSONObject.quote(e.message ?: "Could not open audio picker."))
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
                 return
@@ -175,14 +344,27 @@ class MainActivity : Activity() {
             thread(name = "SafwanVideoRender") {
                 try {
                     val safeTitle = title.ifBlank { "SAFWAN KIDS Story" }.take(90)
-                    val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(12)
+                    val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(30)
                     if (scenes.isEmpty()) throw IllegalArgumentException("Create a script first.")
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
-                    renderMp4(temp, safeTitle, scenes)
-                    val savedUri = copyToGallery(temp, safeTitle)
-                    jsCallback("onVideoReady", "\"${savedUri}\"")
+                    val isShort = kind.equals("Shorts", true)
+                    val safeDuration = if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
+                    val safeAspect = if (isShort) "9:16" else aspectRatio
+                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect)
+                    val savedUri = if (kind.equals("Shorts", true)) {
+                        val wav = File(dir, "short_voice_" + System.currentTimeMillis() + ".wav")
+                        val aac = File(dir, "short_voice_" + System.currentTimeMillis() + ".m4a")
+                        try {
+                            val spokenScript = voiceText.trim().ifBlank { throw IllegalStateException("اس شارٹ ویڈیو میں بولنے کے لیے مکالمہ یا بیانیہ موجود نہیں۔") }
+                            synthesizeVoiceToWav(spokenScript, language, wav)
+                            encodeWavToAac(wav, aac)
+                            muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
+                        } finally { wav.delete(); aac.delete(); temp.delete() }
+                    } else copyToGallery(temp, safeTitle)
+                    settings.edit().putString("last_video_uri", savedUri).apply()
+                jsCallback("onVideoReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
                     jsCallback("onVideoError", "\"${(e.message ?: "Video creation failed").replace("\\", "\\\\").replace("\"", "\\\"")}\"")
                 } finally {
@@ -192,60 +374,114 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderMp4(file: File, title: String, scenes: List<String>) {
+    // Encodes the selected aspect ratio while fitting the portrait-designed scene without stretching.
+    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
+        var engine: Story3DEngine? = null
         try {
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            recorder.setVideoSize(720, 1280)
+            val videoSize = when (aspectRatio) {
+                "16:9" -> Pair(1280, 720)
+                "1:1" -> Pair(720, 720)
+                else -> Pair(720, 1280)
+            }
+            recorder.setVideoSize(videoSize.first, videoSize.second)
             recorder.setVideoFrameRate(15)
-            recorder.setVideoEncodingBitRate(2_500_000)
+            recorder.setVideoEncodingBitRate(4_000_000)
             recorder.setOutputFile(file.absolutePath)
             recorder.prepare()
             surface = recorder.surface
             recorder.start()
+            engine = Story3DEngine(surface, videoSize.first, videoSize.second)
+            engine.start()
             val total = scenes.size + 1
-            val sceneSeconds = if (title.contains("Long Video", ignoreCase = true)) 12 else 4
+            val availableSeconds = (targetSeconds - 2).coerceAtLeast(scenes.size * 2)
+            val baseSceneSeconds = availableSeconds / scenes.size
+            val extraSceneSeconds = availableSeconds % scenes.size
             val frameMs = 1000L / 15L
             for (index in 0 until total) {
-                val text = if (index == 0) title else scenes[index - 1]
-                val duration = if (index == 0) 2 else sceneSeconds
+                val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
-                    val canvas = surface.lockCanvas(null)
-                    try {
-                        drawStoryFrame(canvas, text, index, frame, total)
-                    } finally {
-                        surface.unlockCanvasAndPost(canvas)
-                    }
+                    engine.draw(frame + index * 10000, index)
                     if (frame % 15 == 0) {
-                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * sceneSeconds + frame / 15
-                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / (scenes.size * sceneSeconds + 2))}")
+                        val elapsedSeconds = if (index == 0) frame / 15 else 2 + (index - 1) * baseSceneSeconds + frame / 15
+                        jsCallback("onVideoProgress", "${(elapsedSeconds * 100 / targetSeconds.coerceAtLeast(1))}")
                     }
                     Thread.sleep(frameMs)
                 }
             }
+            engine.stop()
+            engine = null
             recorder.stop()
         } finally {
+            try { engine?.stop() } catch (_: Exception) {}
             try { recorder.reset() } catch (_: Exception) {}
             recorder.release()
             surface?.release()
         }
     }
 
-    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int) {
+    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, activeSpeaker: String?) {
+        c.drawColor(Color.rgb(18, 22, 45))
+        val scale = min(c.width / 720f, c.height / 1280f)
+        c.save()
+        c.translate((c.width - 720f * scale) / 2f, (c.height - 1280f * scale) / 2f)
+        c.scale(scale, scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 720f, 1280f, p)
         p.shader = null
-        p.color = Color.argb(45,255,255,255)
-        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, p)
-        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame)
-        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3)
-        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6)
-        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9)
+        // Fully on-device animated scenery: no hosted video API or generation credits.
+        val scenery = Paint(Paint.ANTI_ALIAS_FLAG)
+        scenery.color = Color.rgb(255, 224, 142)
+        c.drawCircle(590f, 145f, 58f, scenery)
+        scenery.color = Color.rgb(115, 194, 151)
+        c.drawOval(-100f, 690f, 360f, 1010f, scenery)
+        scenery.color = Color.rgb(76, 163, 126)
+        c.drawOval(300f, 650f, 850f, 1030f, scenery)
+        scenery.color = Color.rgb(54, 137, 104)
+        c.drawRect(0f, 930f, 720f, 1280f, scenery)
+        // A different landmark for each story scene.
+        when (scene % 4) {
+            0 -> {
+                scenery.color = Color.rgb(105, 75, 54)
+                c.drawRect(95f, 590f, 125f, 970f, scenery)
+                scenery.color = Color.rgb(46, 142, 91)
+                c.drawCircle(110f, 565f, 105f, scenery)
+                c.drawCircle(175f, 620f, 75f, scenery)
+            }
+            1 -> {
+                scenery.color = Color.rgb(255, 202, 117)
+                c.drawRect(500f, 650f, 665f, 930f, scenery)
+                val roof = android.graphics.Path().apply { moveTo(475f, 655f); lineTo(582f, 535f); lineTo(690f, 655f); close() }
+                scenery.color = Color.rgb(188, 91, 92)
+                c.drawPath(roof, scenery)
+                scenery.color = Color.rgb(91, 63, 79)
+                c.drawRect(560f, 790f, 610f, 930f, scenery)
+            }
+            2 -> {
+                scenery.color = Color.rgb(80, 180, 220)
+                c.drawRect(0f, 880f, 720f, 1015f, scenery)
+                scenery.color = Color.rgb(188, 232, 241)
+                for (wave in 0..5) c.drawLine(40f + wave * 120f, 915f, 115f + wave * 120f, 915f, scenery)
+            }
+            else -> {
+                scenery.color = Color.rgb(242, 187, 114)
+                c.drawOval(465f, 790f, 690f, 975f, scenery)
+                scenery.color = Color.rgb(95, 157, 93)
+                c.drawCircle(575f, 740f, 75f, scenery)
+            }
+        }
+        scenery.color = Color.argb(45,255,255,255)
+        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, scenery)
+        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame, activeSpeaker == "Hania")
+        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3, activeSpeaker == "Ammar Khan")
+        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6, activeSpeaker == "Safwan")
+        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9, activeSpeaker == "Zaidan")
         p.color = Color.WHITE
         p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
@@ -262,9 +498,10 @@ class MainActivity : Activity() {
         p.textSize = 19f
         p.typeface = Typeface.DEFAULT
         c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
+        c.restore()
     }
 
-    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int) {
+    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val bob = if (frame % 30 < 15) 0f else 7f
         p.color = Color.rgb(255,220,185)
@@ -277,8 +514,17 @@ class MainActivity : Activity() {
         p.color = Color.rgb(35,35,45)
         c.drawCircle(x - 16f, y - 60f + bob, 3f, p)
         c.drawCircle(x + 16f, y - 60f + bob, 3f, p)
-        p.color = Color.rgb(235,105,120)
-        c.drawArc(x - 13f, y - 47f + bob, x + 13f, y - 27f + bob, 0f, 180f, false, p)
+        p.color = Color.rgb(105,45,48)
+        if (speaking && frame % 12 < 7) {
+            c.drawOval(x - 10f, y - 47f + bob, x + 10f, y - 25f + bob, p)
+            p.color = Color.rgb(245,125,139)
+            c.drawOval(x - 6f, y - 31f + bob, x + 6f, y - 26f + bob, p)
+        } else {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 4f
+            c.drawArc(x - 13f, y - 48f + bob, x + 13f, y - 29f + bob, 15f, 150f, false, p)
+            p.style = Paint.Style.FILL
+        }
         p.color = shirt
         c.drawRoundRect(x - 43f, y + bob, x + 43f, y + 125f + bob, 28f, 28f, p)
         p.color = Color.rgb(255,220,185)
@@ -299,6 +545,124 @@ class MainActivity : Activity() {
         c.translate(centerX - maxWidth / 2f, startY - 28f)
         layout.draw(c)
         c.restore()
+    }
+
+    private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
+        val latch=CountDownLatch(1); val error=AtomicReference<String?>(null); val id="short-"+System.currentTimeMillis()
+        runOnUiThread {
+            val engine=tts
+            if(engine==null || !ttsReady){error.set("Phone voice engine is not ready.");latch.countDown()}
+            else {
+                val locale=when(language){"ur"->Locale("ur","PK");"hi"->Locale("hi","IN");else->Locale("en","IN")}
+                val result=engine.setLanguage(locale)
+                if(result==TextToSpeech.LANG_MISSING_DATA || result==TextToSpeech.LANG_NOT_SUPPORTED){error.set("Install the selected language voice in Android settings.");latch.countDown()}
+                else {
+                    engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                        override fun onStart(utteranceId:String?){}
+                        override fun onDone(utteranceId:String?){if(utteranceId==id)latch.countDown()}
+                        @Deprecated("Deprecated in Android") override fun onError(utteranceId:String?){if(utteranceId==id){error.set("Voice synthesis failed.");latch.countDown()}}
+                        override fun onError(utteranceId:String?, errorCode:Int){if(utteranceId==id){error.set("Voice synthesis error $errorCode.");latch.countDown()}}
+                    })
+                    if(engine.synthesizeToFile(text,Bundle(),file,id)==TextToSpeech.ERROR){error.set("Could not start voice synthesis.");latch.countDown()}
+                }
+            }
+        }
+        if(!latch.await(180,TimeUnit.SECONDS))throw IllegalStateException("Voice generation timed out.")
+        error.get()?.let{throw IllegalStateException(it)}
+        if(!file.exists()||file.length()<48)throw IllegalStateException("Generated voice track is empty.")
+    }
+
+    private fun encodeWavToAac(wav:File,out:File){
+        val data=wav.readBytes()
+        fun u16(i:Int)=((data[i].toInt() and 255) or ((data[i+1].toInt() and 255) shl 8))
+        fun u32(i:Int)=((data[i].toInt() and 255) or ((data[i+1].toInt() and 255) shl 8) or ((data[i+2].toInt() and 255) shl 16) or ((data[i+3].toInt() and 255) shl 24))
+        var p=12;var start=-1;var size=0
+        while(p+8<=data.size){val tag=String(data,p,4,Charsets.US_ASCII);val n=u32(p+4);if(tag=="data"){start=p+8;size=minOf(n,data.size-start);break};p+=8+n+(n and 1)}
+        if(start<0)throw IllegalStateException("Could not read generated WAV audio.")
+        val channels=u16(22);val rate=u32(24);if(channels !in 1..2 || u16(34)!=16)throw IllegalStateException("Unsupported TTS audio format.")
+        val codec=MediaCodec.createEncoderByType("audio/mp4a-latm");var mux:MediaMuxer?=null;var track=-1;var started=false
+        try{
+            val fmt=MediaFormat.createAudioFormat("audio/mp4a-latm",rate,channels)
+            fmt.setInteger(MediaFormat.KEY_AAC_PROFILE,MediaCodecInfo.CodecProfileLevel.AACObjectLC);fmt.setInteger(MediaFormat.KEY_BIT_RATE,96000);fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,16384)
+            codec.configure(fmt,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);codec.start();mux=MediaMuxer(out.absolutePath,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val info=MediaCodec.BufferInfo();var offset=start;val end=start+size;var inputDone=false;var outputDone=false
+            while(!outputDone){
+                if(!inputDone){val ix=codec.dequeueInputBuffer(10000);if(ix>=0){val b=codec.getInputBuffer(ix)!!;b.clear();val n=minOf(b.remaining(),end-offset)
+                    if(n>0){b.put(data,offset,n);val pts=(offset-start).toLong()*1000000L/(rate.toLong()*channels*2L);codec.queueInputBuffer(ix,0,n,pts,0);offset+=n}
+                    else{codec.queueInputBuffer(ix,0,0,size.toLong()*1000000L/(rate.toLong()*channels*2L),MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputDone=true}}}
+                var ox=codec.dequeueOutputBuffer(info,10000)
+                while(ox>=0){val b=codec.getOutputBuffer(ox)!!;if(info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0&&info.size>0){if(!started)throw IllegalStateException("AAC output format unavailable.");b.position(info.offset);b.limit(info.offset+info.size);mux!!.writeSampleData(track,b,info)}
+                    if(info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0)outputDone=true;codec.releaseOutputBuffer(ox,false);ox=codec.dequeueOutputBuffer(info,0)}
+                if(ox==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED&&!started){track=mux!!.addTrack(codec.outputFormat);mux.start();started=true}
+            }
+            if(!started)throw IllegalStateException("AAC encoding did not produce audio.");mux.stop()
+        }finally{try{codec.stop()}catch(_:Exception){};codec.release();try{mux?.release()}catch(_:Exception){}}
+    }
+
+    private fun muxAudioIntoVideo(videoUri: Uri, audioUri: Uri): String {
+        val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
+        if (!dir.exists()) dir.mkdirs()
+        val output = File(dir, "safwan_edited_${System.currentTimeMillis()}.mp4")
+        val videoExtractor = MediaExtractor()
+        val audioExtractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        try {
+            videoExtractor.setDataSource(this, videoUri, null)
+            audioExtractor.setDataSource(this, audioUri, null)
+            var videoTrack = -1
+            var audioTrack = -1
+            var videoDurationUs = Long.MAX_VALUE
+            for (i in 0 until videoExtractor.trackCount) {
+                val format = videoExtractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    videoTrack = i
+                    if (format.containsKey(MediaFormat.KEY_DURATION)) videoDurationUs = format.getLong(MediaFormat.KEY_DURATION)
+                    break
+                }
+            }
+            for (i in 0 until audioExtractor.trackCount) {
+                val format = audioExtractor.getTrackFormat(i)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+                    audioTrack = i
+                    break
+                }
+            }
+            if (videoTrack < 0) throw IllegalStateException("Selected video has no video track.")
+            if (audioTrack < 0) throw IllegalStateException("Selected file has no supported audio track.")
+            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            videoExtractor.selectTrack(videoTrack)
+            audioExtractor.selectTrack(audioTrack)
+            val outVideoTrack = muxer.addTrack(videoExtractor.getTrackFormat(videoTrack))
+            val outAudioTrack = muxer.addTrack(audioExtractor.getTrackFormat(audioTrack))
+            muxer.start()
+            val buffer = ByteBuffer.allocate(1 shl 20)
+            val info = MediaCodec.BufferInfo()
+            fun copyTrack(extractor: MediaExtractor, outputTrack: Int, durationLimit: Long) {
+                extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                while (true) {
+                    buffer.clear()
+                    info.offset = 0
+                    info.size = extractor.readSampleData(buffer, 0)
+                    if (info.size < 0) break
+                    val time = extractor.sampleTime
+                    if (time < 0 || time > durationLimit) break
+                    info.presentationTimeUs = time
+                    info.flags = extractor.sampleFlags
+                    muxer?.writeSampleData(outputTrack, buffer, info)
+                    if (!extractor.advance()) break
+                }
+            }
+            copyTrack(videoExtractor, outVideoTrack, Long.MAX_VALUE)
+            copyTrack(audioExtractor, outAudioTrack, videoDurationUs)
+            muxer.stop()
+            val uri = copyToGallery(output, "SAFWAN KIDS — Audio Edited")
+            return uri
+        } finally {
+            try { muxer?.release() } catch (_: Exception) {}
+            videoExtractor.release()
+            audioExtractor.release()
+            if (output.exists()) output.delete()
+        }
     }
 
     private fun copyToGallery(source: File, title: String): String {
@@ -359,6 +723,24 @@ class MainActivity : Activity() {
             return
         }
         val uri = data.data!!
+        if (requestCode == requestEditAudio) {
+            val video = pendingVideoForAudio
+            pendingVideoForAudio = null
+            if (video == null) {
+                jsCallback("onAudioEditError", JSONObject.quote("Create a Long Video first."))
+                return
+            }
+            thread(name = "SafwanAudioMux") {
+                try {
+                    val savedUri = muxAudioIntoVideo(video, uri)
+                    settings.edit().putString("last_video_uri", savedUri).apply()
+                    jsCallback("onAudioEditReady", JSONObject.quote(savedUri))
+                } catch (e: Exception) {
+                    jsCallback("onAudioEditError", JSONObject.quote(e.message ?: "Audio editing failed."))
+                }
+            }
+            return
+        }
         try {
             when (requestCode) {
                 requestExportBackup -> {

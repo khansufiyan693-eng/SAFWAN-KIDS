@@ -1,0 +1,58 @@
+name: Deploy SAFWAN KIDS Publisher
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: publisher/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and type-check
+        run: |
+          npm install
+          npm run check
+      - name: Configure Worker resources
+        env:
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          PUBLIC_MEDIA_BASE_URL: ${{ secrets.PUBLIC_MEDIA_BASE_URL }}
+        run: |
+          test -n "$D1_DATABASE_ID"
+          test -n "$WORKER_URL"
+          test -n "$PUBLIC_MEDIA_BASE_URL"
+          sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$D1_DATABASE_ID/g" wrangler.toml
+          sed -i "s#REPLACE_WITH_WORKER_URL#$WORKER_URL#g" wrangler.toml
+          sed -i "s#REPLACE_WITH_PUBLIC_MEDIA_BASE_URL#$PUBLIC_MEDIA_BASE_URL#g" wrangler.toml
+      - name: Apply database migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply safwan-kids-publisher --remote
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+      - name: Set encrypted secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+          STATE_SIGNING_KEY: ${{ secrets.STATE_SIGNING_KEY }}
+          APP_PAIRING_SECRET: ${{ secrets.APP_PAIRING_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+        run: |
+          for key in TOKEN_ENCRYPTION_KEY STATE_SIGNING_KEY APP_PAIRING_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET META_APP_ID META_APP_SECRET; do
+            test -n "${!key}" || { echo "Missing secret: $key"; exit 1; }
+            printf '%s' "${!key}" | npx wrangler secret put "$key"
+          done
