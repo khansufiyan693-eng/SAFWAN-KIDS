@@ -189,7 +189,7 @@ function createStoryVideo(){
  $('videoStatus').textContent='Preparing video…';
  const selectedKind=window.currentStory.kind||$('kind').value; const length=Math.min(parseInt(window.currentStory.durationSeconds||$('storyDuration').value||'180',10),selectedKind==='Shorts'?60:600);
  const aspect=$('storyAspect')?$('storyAspect').value:'9:16';
- window.AndroidTTS.createVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,length,aspect);
+ window.AndroidTTS.createVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,length,aspect,selectedKind,currentAppLanguage());
  window.pendingVideoKind=window.currentStory.kind;
 }
 window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
