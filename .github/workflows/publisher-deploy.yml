@@ -51,7 +51,27 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          for key in TOKEN_ENCRYPTION_KEY STATE_SIGNING_KEY APP_PAIRING_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET META_APP_ID META_APP_SECRET SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY; do
-            test -n "${!key}" || { echo "Missing secret: $key"; exit 1; }
+          for key in TOKEN_ENCRYPTION_KEY STATE_SIGNING_KEY APP_PAIRING_SECRET SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY; do
+            test -n "${!key}" || { echo "Missing required secret: $key"; exit 1; }
             printf '%s' "${!key}" | npx wrangler secret put "$key"
           done
+
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+            printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID
+            printf '%s' "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET
+          elif [ -n "$GOOGLE_CLIENT_ID" ] || [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+            echo "Google OAuth credentials are incomplete; configure both secrets to enable YouTube."
+            exit 1
+          else
+            echo "Google OAuth not configured; YouTube publishing will remain unavailable."
+          fi
+
+          if [ -n "$META_APP_ID" ] && [ -n "$META_APP_SECRET" ]; then
+            printf '%s' "$META_APP_ID" | npx wrangler secret put META_APP_ID
+            printf '%s' "$META_APP_SECRET" | npx wrangler secret put META_APP_SECRET
+          elif [ -n "$META_APP_ID" ] || [ -n "$META_APP_SECRET" ]; then
+            echo "Meta OAuth credentials are incomplete; configure both secrets to enable Facebook/Instagram."
+            exit 1
+          else
+            echo "Meta OAuth not configured; Facebook/Instagram publishing will remain unavailable."
+          fi
