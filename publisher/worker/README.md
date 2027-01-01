@@ -41,7 +41,7 @@ Open Upload → enter `WORKER_URL` and `APP_PAIRING_SECRET` → Save → connect
 - `POST /oauth/start` with JSON `{"platform":"youtube|facebook|instagram"}` and Bearer pairing secret
 - `GET /oauth/callback`
 - `GET /api/status`
-- `POST /api/publish?platform=youtube|facebook|instagram` with multipart MP4 video (maximum 500 MB), title and description
+- `POST /api/publish?platform=youtube|facebook|instagram&title=...&description=...` with a raw `video/mp4` request body and `X-Video-Size` header (maximum 500 MB). The Android app streams the file directly; the Worker streams it into R2 without multipart buffering.
 - `GET /api/history`
 
 OAuth tokens are encrypted at rest with AES-GCM. YouTube uploads are private by default. Meta endpoints publish Reels. Instagram publishing requires public R2 media delivery. Do not claim an upload succeeded unless the provider returns a successful remote ID.
