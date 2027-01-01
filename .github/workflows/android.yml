@@ -19,6 +19,11 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Type-check social publisher Worker
+        working-directory: publisher/worker
+        run: |
+          npm install
+          npm run check
       - name: Verify app JavaScript syntax
         run: |
           python3 -c "from pathlib import Path; import re; s=Path('app/src/main/assets/index.html').read_text(); m=re.search(r'<script>([\\s\\S]*?)</script>', s); assert m, 'script block missing'; Path('/tmp/safwan-app.js').write_text(m.group(1))"
