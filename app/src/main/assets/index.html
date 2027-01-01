@@ -131,7 +131,7 @@ function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'te
 function generateAIStory(){
  const lang=currentAppLanguage(),topic=$('topic').value.trim()||'دوستی، ایمانداری اور مدد';
  const kind=$('kind').value;
- const duration=parseInt($('storyDuration').value||'180',10),count=Math.min(60,Math.max(6,Math.ceil(duration/10)));
+ const duration=parseInt($('storyDuration').value||'180',10),count=Math.min(30,Math.max(3,Math.ceil(duration/20)));
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI کہانی Android ایپ میں دستیاب ہے۔';return;}
  $('aiStatus').textContent='AI تین الگ کہانیاں تیار کر رہا ہے…';
  const language=lang==='ur'?'روانی والی اردو':lang==='hi'?'سادہ بچوں کی हिंदी':'natural child-friendly English';
