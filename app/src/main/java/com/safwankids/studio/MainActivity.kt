@@ -195,7 +195,7 @@ class MainActivity : Activity() {
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
-                    renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(60, 600), aspectRatio)
+                    renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(30, 600), aspectRatio)
                     val savedUri = copyToGallery(temp, safeTitle)
                     jsCallback("onVideoReady", "\"${savedUri}\"")
                 } catch (e: Exception) {
