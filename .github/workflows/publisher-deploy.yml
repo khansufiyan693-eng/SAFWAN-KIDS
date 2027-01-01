@@ -22,14 +22,11 @@ jobs:
         env:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           WORKER_URL: ${{ secrets.WORKER_URL }}
-          PUBLIC_MEDIA_BASE_URL: ${{ secrets.PUBLIC_MEDIA_BASE_URL }}
         run: |
           test -n "$D1_DATABASE_ID"
           test -n "$WORKER_URL"
-          test -n "$PUBLIC_MEDIA_BASE_URL"
           sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$D1_DATABASE_ID/g" wrangler.toml
           sed -i "s#REPLACE_WITH_WORKER_URL#$WORKER_URL#g" wrangler.toml
-          sed -i "s#REPLACE_WITH_PUBLIC_MEDIA_BASE_URL#$PUBLIC_MEDIA_BASE_URL#g" wrangler.toml
       - name: Apply database migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -51,8 +48,10 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           META_APP_ID: ${{ secrets.META_APP_ID }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          for key in TOKEN_ENCRYPTION_KEY STATE_SIGNING_KEY APP_PAIRING_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET META_APP_ID META_APP_SECRET; do
+          for key in TOKEN_ENCRYPTION_KEY STATE_SIGNING_KEY APP_PAIRING_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET META_APP_ID META_APP_SECRET SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY; do
             test -n "${!key}" || { echo "Missing secret: $key"; exit 1; }
             printf '%s' "${!key}" | npx wrangler secret put "$key"
           done
