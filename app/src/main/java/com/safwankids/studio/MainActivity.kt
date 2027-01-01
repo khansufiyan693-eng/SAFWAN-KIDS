@@ -437,7 +437,11 @@ class MainActivity : Activity() {
             engine = null
             // MediaRecorder finalizes the MP4 container here. Do not report success
             // until stop() has completed and the file contains a readable video track.
-            recorder.stop()
+            try {
+                recorder.stop()
+            } catch (e: RuntimeException) {
+                throw IllegalStateException("MediaRecorder could not finalize the MP4: " + (e.message ?: "encoder stopped without a valid video") + ".", e)
+            }
             jsCallback("onVideoProgress", "97")
             if (!file.exists() || file.length() < 4096L) {
                 throw IllegalStateException("MP4 finalization produced an empty or incomplete file.")
@@ -451,7 +455,7 @@ class MainActivity : Activity() {
                     val format = checkExtractor.getTrackFormat(track)
                     if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
                         hasVideoTrack = true
-                        durationUs = format.getLong(MediaFormat.KEY_DURATION)
+                        durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
                         break
                     }
                 }
