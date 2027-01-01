@@ -82,7 +82,7 @@ function publishCurrentVideo(platform){
  $('uploadStatus').textContent=platform+' پر اپلوڈ ہو رہا ہے؛ ایپ بند نہ کریں…';
  window.AndroidTTS.publishVideo(uri,platform,title,description);
 }
-window.onPublisherConfigured=function(){$('publisherStatus').textContent='Publisher سیٹنگز محفوظ ہوگئیں۔';};
+window.onPublisherConfigured=function(){$('publisherStatus').textContent='Publisher سیٹنگز محفوظ ہوگئیں۔';publisherRefresh();};
 window.onPublisherSettingsLoaded=function(data){if(data.url)$('publisherUrl').value=data.url;if(data.lastVideoUri)window.lastCreatedVideoUri=data.lastVideoUri;if(data.configured)publisherRefresh();};
 window.onPublisherHistory=function(data){
  const remote=(data.items||[]).map(x=>({id:String(x.remote_id||''),title:x.title||'SAFWAN KIDS',url:x.remote_url||'',date:new Date(Number(x.created_at)||Date.now()).toISOString(),status:x.status||'published',platform:x.platform||'unknown',scriptId:null}));
