@@ -169,9 +169,9 @@ class MainActivity : Activity() {
                 }
                 val size = fileInfo.first
                 val input = fileInfo.second
-                if (size <= 0L || size > 500L * 1024L * 1024L) {
+                if (size <= 0L || size > 50L * 1024L * 1024L) {
                     input.close()
-                    throw IllegalStateException("MP4 فائل خالی ہے یا 500 MB سے بڑی ہے۔")
+                    throw IllegalStateException("MP4 فائل خالی ہے یا 50 MB سے بڑی ہے۔")
                 }
                 val endpoint = base + "/api/publish?platform=" + platform +
                     "&title=" + Uri.encode(title.ifBlank { "SAFWAN KIDS" }.take(100)) +
