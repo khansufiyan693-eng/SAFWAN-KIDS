@@ -7,7 +7,7 @@ Cloudflare Worker backend for owner-authorized publishing of SAFWAN KIDS MP4 vid
 1. Create a Supabase project on the Free plan.
 2. Create a bucket named `safwan-kids-media` and enable **Public bucket**.
 3. Keep the bucket file-size limit at 50 MB. The Android app and Worker enforce a 50 MB maximum.
-4. Keep the Supabase **service_role / secret key private**. Add it only as a GitHub Actions secret; never put it in the Android app or source code.
+4. Keep the Supabase legacy **service_role JWT key private**. Add it only as a GitHub Actions secret; never put it in the Android app or source code.
 5. Keep the existing Cloudflare D1 database named `safwan-kids-publisher`.
 
 ## GitHub Actions secrets
@@ -19,7 +19,7 @@ Add these in repository Settings → Secrets and variables → Actions:
 - `D1_DATABASE_ID`
 - `WORKER_URL`: full HTTPS Worker origin.
 - `SUPABASE_URL`: project URL.
-- `SUPABASE_SERVICE_ROLE_KEY`: Supabase secret/service-role key; server-side only.
+- `SUPABASE_SERVICE_ROLE_KEY`: Supabase legacy service_role JWT key; server-side only. Do not use the publishable/anon key.
 - `TOKEN_ENCRYPTION_KEY`: base64url-encoded 32 random bytes.
 - `STATE_SIGNING_KEY`: long random secret used to sign OAuth state.
 - `APP_PAIRING_SECRET`: long random secret entered once in the Android app's Publisher settings.
