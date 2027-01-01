@@ -103,7 +103,7 @@ window.onPublisherResult=function(result){
  uploads.unshift({id,title:pending.title||$('ytTitle').value.trim()||(script?.title||'SAFWAN KIDS'),url,date:new Date().toISOString(),status:'published',platform:p,scriptId:pending.scriptId||script?.id||null,sourceUri:pending.uri||null});
  localStorage.setItem('sk_uploads',JSON.stringify(uploads));$('uploadStatus').textContent='کامیابی سے '+p+' پر اپلوڈ ہوگئی ✓';renderUploads();
 };
-\nfunction recordUpload(){
+function recordUpload(){
  const id=$('ytId').value.trim(),title=$('ytTitle').value.trim(),sid=$('uploadScript').value;
  if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!title){$('uploadStatus').textContent='درست عنوان اور 11 حروف والی YouTube Video ID درج کریں۔';return;}
  if(uploads.some(x=>x.id.toLowerCase()===id.toLowerCase())){$('uploadStatus').textContent='یہ ویڈیو پہلے ہی اپلوڈ آرکائیو میں ہے؛ دوبارہ درج نہیں ہو سکتی۔';return;}
