@@ -151,28 +151,43 @@ class MainActivity : Activity() {
                 val secret = settings.getString("publisher_secret", "").orEmpty()
                 if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
                 val uri = Uri.parse(uriText)
+                val size: Long
                 val input = when (uri.scheme) {
-                    "content" -> contentResolver.openInputStream(uri)
-                    "file" -> uri.path?.let { FileInputStream(File(it)) }
-                    null -> FileInputStream(File(uriText))
+                    "content" -> {
+                        size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                        contentResolver.openInputStream(uri)
+                    }
+                    "file" -> {
+                        val file = File(uri.path ?: throw IllegalStateException("ویڈیو فائل کا راستہ نہیں ملا۔"))
+                        size = file.length()
+                        FileInputStream(file)
+                    }
+                    null -> {
+                        val file = File(uriText)
+                        size = file.length()
+                        FileInputStream(file)
+                    }
                     else -> null
                 } ?: throw IllegalStateException("ویڈیو فائل نہیں کھل سکی۔")
-                val boundary = "Safwan" + System.currentTimeMillis().toString()
-                conn = (URL(base + "/api/publish?platform=" + platform).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 30000; readTimeout = 600000; doOutput = true
-                    setChunkedStreamingMode(64 * 1024)
+                if (size <= 0L || size > 500L * 1024L * 1024L) {
+                    input.close()
+                    throw IllegalStateException("MP4 فائل خالی ہے یا 500 MB سے بڑی ہے۔")
+                }
+                val endpoint = base + "/api/publish?platform=" + platform +
+                    "&title=" + Uri.encode(title.ifBlank { "SAFWAN KIDS" }.take(100)) +
+                    "&description=" + Uri.encode(description.take(5000))
+                conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 30000
+                    readTimeout = 600000
+                    doOutput = true
+                    setFixedLengthStreamingMode(size)
                     setRequestProperty("Authorization", "Bearer " + secret)
-                    setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    setRequestProperty("Content-Type", "video/mp4")
+                    setRequestProperty("X-Video-Size", size.toString())
                 }
                 conn.outputStream.use { out ->
-                    fun field(name: String, value: String) {
-                        out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n").toByteArray(Charsets.UTF_8))
-                    }
-                    field("title", title.ifBlank { "SAFWAN KIDS" }.take(100))
-                    field("description", description.take(5000))
-                    out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"video\"; filename=\"safwan-kids.mp4\"\r\nContent-Type: video/mp4\r\n\r\n").toByteArray(Charsets.UTF_8))
                     input.use { src -> val buffer = ByteArray(64 * 1024); while (true) { val n = src.read(buffer); if (n < 0) break; out.write(buffer, 0, n) } }
-                    out.write(("\r\n--" + boundary + "--\r\n").toByteArray(Charsets.UTF_8))
                 }
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
