@@ -64,20 +64,19 @@ class MainActivity : Activity() {
         thread(name = "SafwanGemini") {
             var connection: HttpURLConnection? = null
             try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + Uri.encode(key))
+                val url = URL("https://generativelanguage.googleapis.com/v1beta/interactions")
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
                     readTimeout = 180000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("x-goog-api-key", key)
                 }
-                val structuredStory = prompt.contains("Return ONLY valid JSON")
-                val generationConfig = JSONObject().put("temperature", 0.85).put("maxOutputTokens", if (structuredStory) 12000 else 4096)
-                if (structuredStory) generationConfig.put("responseMimeType", "application/json")
-                val body = JSONObject().put("contents", org.json.JSONArray().put(
-                    JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))
-                )).put("generationConfig", generationConfig)
+                val body = JSONObject()
+                    .put("model", "gemini-3.5-flash-lite")
+                    .put("input", prompt)
+                    .put("store", false)
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -87,10 +86,23 @@ class MainActivity : Activity() {
                     throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Gemini request failed (HTTP $code).")
                 }
                 val response = JSONObject(raw)
-                val text = response.optJSONArray("candidates")?.optJSONObject(0)
-                    ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-                    ?: throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
-                jsCallback("onGeminiStory", JSONObject.quote(text))
+                var outputText = response.optString("output_text", "")
+                val steps = response.optJSONArray("steps")
+                if (outputText.isBlank() && steps != null) {
+                    val collected = StringBuilder()
+                    for (i in 0 until steps.length()) {
+                        val step = steps.optJSONObject(i) ?: continue
+                        if (step.optString("type") != "model_output") continue
+                        val content = step.optJSONArray("content") ?: continue
+                        for (j in 0 until content.length()) {
+                            val item = content.optJSONObject(j) ?: continue
+                            if (item.optString("type") == "text") collected.append(item.optString("text"))
+                        }
+                    }
+                    outputText = collected.toString()
+                }
+                if (outputText.isBlank()) throw IllegalStateException("AI نے خالی جواب دیا۔ دوبارہ کوشش کریں۔")
+                jsCallback("onGeminiStory", JSONObject.quote(outputText))
             } catch (e: Exception) {
                 jsCallback("onGeminiError", JSONObject.quote(e.message ?: "AI story generation failed."))
             } finally { connection?.disconnect() }
@@ -170,7 +182,7 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface
-        fun createVideo(title: String, script: String, durationSeconds: Int) {
+        fun createVideo(title: String, script: String, durationSeconds: Int, aspectRatio: String) {
             if (!videoBusy.compareAndSet(false, true)) {
                 jsCallback("onVideoError", "\"A video is already being created.\"")
                 return
@@ -183,7 +195,7 @@ class MainActivity : Activity() {
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
-                    renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(30, 600))
+                    renderMp4(temp, safeTitle, scenes, durationSeconds.coerceIn(60, 600), aspectRatio)
                     val savedUri = copyToGallery(temp, safeTitle)
                     jsCallback("onVideoReady", "\"${savedUri}\"")
                 } catch (e: Exception) {
@@ -195,14 +207,14 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int) {
+    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String) {
         val recorder = MediaRecorder()
         var surface: android.view.Surface? = null
         try {
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            recorder.setVideoSize(720, 1280)
+            val videoSize = when (aspectRatio) {\n                "16:9" -> Pair(1280, 720)\n                "1:1" -> Pair(720, 720)\n                else -> Pair(720, 1280)\n            }\n            recorder.setVideoSize(videoSize.first, videoSize.second)
             recorder.setVideoFrameRate(15)
             recorder.setVideoEncodingBitRate(2_500_000)
             recorder.setOutputFile(file.absolutePath)
@@ -249,7 +261,7 @@ class MainActivity : Activity() {
     }
 
     private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, activeSpeaker: String?) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        c.drawColor(Color.rgb(18, 22, 45))\n        val scale = min(c.width / 720f, c.height / 1280f)\n        c.save()\n        c.translate((c.width - 720f * scale) / 2f, (c.height - 1280f * scale) / 2f)\n        c.scale(scale, scale)\n        val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 720f, 1280f, p)
         p.shader = null
@@ -316,6 +328,7 @@ class MainActivity : Activity() {
         p.textSize = 19f
         p.typeface = Typeface.DEFAULT
         c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
+        c.restore()
     }
 
     private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean) {
