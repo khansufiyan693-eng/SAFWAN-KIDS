@@ -186,6 +186,7 @@ class MainActivity : Activity() {
             val data = JSONObject()
                 .put("url", settings.getString("publisher_url", ""))
                 .put("lastVideoUri", settings.getString("last_video_uri", ""))
+                .put("configured", !settings.getString("publisher_secret", "").isNullOrBlank())
             jsCallback("onPublisherSettingsLoaded", data.toString())
         }
         @JavascriptInterface
