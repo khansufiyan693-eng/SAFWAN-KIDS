@@ -207,7 +207,7 @@ function generateAIStory(){
 duration;window.pendingStoryLanguage=lang;window.pendingStoryPrompt=prompt;window.pendingStoryJsonRetry=0;
  $('aiStatus').textContent='AI آپ کا پرامپٹ سمجھ کر ایک بہترین ویڈیو تیار کر رہا ہے…';
  $('output').innerHTML='';$('videoStatus').textContent='';
- if(window.selectedReferenceImage?.dataUrl)window.AndroidTTS.generateStory(prompt+'\n\nUse the uploaded reference image as visual guidance for the story characters, setting and mood. Keep the story original and child-safe.',window.selectedReferenceImage.dataUrl);else window.AndroidTTS.generateStory(prompt);
+ if(window.selectedReferenceImage?.dataUrl)window.AndroidTTS.generateStoryWithImage(prompt+'\n\nUse the uploaded reference image as visual guidance for the story characters, setting and mood. Keep the story original and child-safe.',window.selectedReferenceImage.dataUrl);else window.AndroidTTS.generateStory(prompt);
 }
 function parseAIJson(raw){
  const source=String(raw||'').replace(/^\uFEFF/,'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
