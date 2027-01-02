@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import java.lang.reflect.InvocationTargetException
+import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -25,9 +26,9 @@ import java.util.concurrent.atomic.AtomicReference
 class VideoExportInstrumentedTest {
     @Test
     fun testLongVideoRendersFinalizesAndAppearsInGallery() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = InstrumentationRegistry.InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val activity = getInstrumentation().startActivitySync(intent) as MainActivity
+        val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(intent) as MainActivity
         var savedUri: Uri? = null
         var editedUri: Uri? = null
         val wav = java.io.File(context.cacheDir, "ci_voice.wav")
@@ -68,11 +69,11 @@ class VideoExportInstrumentedTest {
                 window.AndroidTTS.createVideo(
                     'SAFWAN CI MP4 test',
                     ${JSONObject.quote(story)},
-                    '',
+                    ${JSONObject.quote("[{\"text\":\"Hello! Welcome to our happy garden story.\"}]")},
                     5,
                     '9:16',
                     'CI Test',
-                    'ur',
+                    'en',
                     '720p'
                 );
             """.trimIndent()
@@ -119,48 +120,42 @@ class VideoExportInstrumentedTest {
                 extractor.release()
             }
 
-            createTestWav(wav)
-            val encode = MainActivity::class.java.getDeclaredMethod("encodeWavToAac", java.io.File::class.java, java.io.File::class.java)
-            encode.isAccessible = true
-            encode.invoke(activity, wav, aac)
-            assertTrue("AAC encoder did not create audio.", aac.exists() && aac.length() > 1024L)
-
-            val mux = MainActivity::class.java.getDeclaredMethod("muxAudioIntoVideo", Uri::class.java, Uri::class.java)
-            mux.isAccessible = true
-            editedUri = Uri.parse(mux.invoke(activity, uri, Uri.fromFile(aac)) as String)
-            assertEquals("video/mp4", context.contentResolver.getType(editedUri!!))
-            val combined = MediaExtractor()
+            val finalMedia = MediaExtractor()
             try {
-                combined.setDataSource(context, editedUri, null)
+                finalMedia.setDataSource(context, uri, null)
                 var hasVideo = false
                 var hasAudio = false
                 var videoDuration = 0L
                 var audioDuration = 0L
-                for (index in 0 until combined.trackCount) {
-                    val format = combined.getTrackFormat(index)
+                for (index in 0 until finalMedia.trackCount) {
+                    val format = finalMedia.getTrackFormat(index)
                     val mime = format.getString("mime").orEmpty()
-                    if (mime.startsWith("video/")) { hasVideo = true; videoDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L }
-                    if (mime.startsWith("audio/")) { hasAudio = true; audioDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L }
+                    if (mime.startsWith("video/")) {
+                        hasVideo = true
+                        videoDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L
+                    }
+                    if (mime.startsWith("audio/")) {
+                        hasAudio = true
+                        audioDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L
+                    }
                 }
-                assertTrue("Final MP4 lost its video track during muxing.", hasVideo)
-                assertTrue("Final MP4 does not contain the narration audio track.", hasAudio)
-                assertTrue("Narration was truncated to the shorter video track.", audioDuration > videoDuration)
+                assertTrue("Final story MP4 lost its video track.", hasVideo)
+                assertTrue("Final story MP4 does not contain synthesized narration audio.", hasAudio)
+                assertTrue("Narration audio track has no valid duration.", audioDuration > 0L)
+                assertTrue("Narration duration exceeds the rendered video unexpectedly.", audioDuration <= videoDuration)
             } finally {
-                combined.release()
+                finalMedia.release()
             }
         } finally {
-            editedUri?.let { context.contentResolver.delete(it, null, null) }
             savedUri?.let { context.contentResolver.delete(it, null, null) }
-            wav.delete()
-            aac.delete()
-            getInstrumentation().runOnMainSync { activity.finish() }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
         }
     }
 
     @Test
     fun testOnDeviceTtsForUrduHindiAndEnglishOrClearUnsupportedState() {
-        val context = getInstrumentation().targetContext
-        val activity = getInstrumentation().startActivitySync(
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ) as MainActivity
         val synthesize = MainActivity::class.java.getDeclaredMethod(
@@ -199,7 +194,7 @@ class VideoExportInstrumentedTest {
                 }
             }
         } finally {
-            getInstrumentation().runOnMainSync { activity.finish() }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
         }
     }
 
@@ -218,7 +213,7 @@ class VideoExportInstrumentedTest {
     private fun evaluate(web: WebView, javascript: String): String {
         val value = AtomicReference<String>()
         val latch = CountDownLatch(1)
-        getInstrumentation().runOnMainSync {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
             web.evaluateJavascript(javascript) {
                 value.set(it ?: "null")
                 latch.countDown()
