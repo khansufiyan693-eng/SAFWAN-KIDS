@@ -10,7 +10,7 @@ import java.nio.FloatBuffer
 import kotlin.math.*
 
 /** Procedural OpenGL ES 2.0 3D renderer targeting the MP4 encoder surface. */
-internal class Story3DEngine(private val target:Surface, private val width:Int, private val height:Int) {
+internal class Story3DEngine(private val target:Surface, private val width:Int, private val height:Int, private val characterNames:List<String> = emptyList()) {
  private var display:android.opengl.EGLDisplay?=null
  private var ctx:android.opengl.EGLContext?=null
  private var win:android.opengl.EGLSurface?=null
@@ -46,19 +46,50 @@ internal class Story3DEngine(private val target:Surface, private val width:Int, 
   Matrix.perspectiveM(projection,0,45f,width.toFloat()/height,0.1f,80f)
   Matrix.setLookAtM(view,0,0f,4.1f,13f,0f,1.7f,0f,0f,1f,0f); Matrix.multiplyMM(vp,0,projection,0,view,0)
  }
- fun draw(frame:Int,scene:Int,presentationFrame:Int=frame){
+ fun draw(frame:Int,scene:Int,presentationFrame:Int=frame,sceneText:String="",sceneCharacters:List<String> = characterNames){
   val t=frame/15f
+  val description=sceneText.lowercase()
   GLES20.glClearColor(0.42f,0.67f,0.91f,1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glUseProgram(program)
   shape(cube,0f,-0.25f,0f,18f,0.25f,18f,0.20f,0.58f,0.30f)
   shape(sphere,-4.8f,5.3f,-4f,0.9f,0.9f,0.9f,1f,0.83f,0.36f)
-  when(scene%4){
-   0->{shape(cube,-4f,1.2f,-3f,0.3f,2.6f,0.3f,0.38f,0.22f,0.12f);shape(sphere,-4f,3f,-3f,1.5f,1.5f,1.4f,0.12f,0.48f,0.22f)}
-   1->{shape(cube,4f,1.3f,-3.8f,2f,1.5f,1.4f,0.95f,0.62f,0.35f);shape(sphere,4f,3f,-3.8f,1.8f,0.8f,1.8f,0.68f,0.22f,0.25f)}
-   2->{shape(cube,0f,0.05f,-4f,8f,0.12f,2f,0.12f,0.56f,0.78f)}
-   else->{shape(cube,3f,0.7f,-3f,1.2f,0.7f,1.2f,0.8f,0.62f,0.3f);shape(sphere,3f,1.7f,-3f,0.8f,1f,0.8f,0.18f,0.52f,0.24f)}
+  when {
+   listOf("garden","park","tree","forest","باغ","درخت","جنگل").any{description.contains(it)} -> {
+    shape(cube,-4f,1.2f,-3f,0.3f,2.6f,0.3f,0.38f,0.22f,0.12f)
+    shape(sphere,-4f,3f,-3f,1.5f,1.5f,1.4f,0.12f,0.48f,0.22f)
+    shape(sphere,4.5f,2.6f,-4f,1.3f,1.3f,1.3f,0.18f,0.58f,0.25f)
+   }
+   listOf("home","house","room","family","گھر","کمرہ","خاندان").any{description.contains(it)} -> {
+    shape(cube,4f,1.3f,-3.8f,2f,1.5f,1.4f,0.95f,0.62f,0.35f)
+    shape(sphere,4f,3f,-3.8f,1.8f,0.8f,1.8f,0.68f,0.22f,0.25f)
+   }
+   listOf("school","classroom","madrasah","مدرسہ","اسکول","کلاس").any{description.contains(it)} -> {
+    shape(cube,0f,1.3f,-4f,3.4f,1.6f,1.1f,0.95f,0.76f,0.42f)
+    shape(cube,0f,3f,-4f,3.8f,0.15f,1.2f,0.72f,0.24f,0.22f)
+    shape(cube,-1.4f,0.8f,-2.7f,0.35f,0.8f,0.15f,0.25f,0.42f,0.7f)
+   }
+   listOf("river","lake","water","sea","دریا","ندی","پانی","سمندر").any{description.contains(it)} -> {
+    shape(cube,0f,0.05f,-4f,8f,0.12f,2f,0.12f,0.56f,0.78f)
+    shape(cube,-4f,0.15f,-2f,2.8f,0.2f,2.2f,0.32f,0.62f,0.28f)
+   }
+   listOf("market","shop","store","bazaar","بازار","دکان","دوکان").any{description.contains(it)} -> {
+    shape(cube,3f,1.3f,-3f,2f,1.5f,1.2f,0.95f,0.68f,0.32f)
+    shape(cube,3f,2.8f,-3f,2.2f,0.22f,1.4f,0.72f,0.18f,0.2f)
+   }
+   else -> {
+    shape(cube,3f,0.7f,-3f,1.2f,0.7f,1.2f,0.8f,0.62f,0.3f)
+    shape(sphere,3f,1.7f,-3f,0.8f,1f,0.8f,0.18f,0.52f,0.24f)
+   }
   }
-  avatar(-3.1f,0.8f,t,0.98f,0.55f,0.68f);avatar(-1.05f,0.2f,t+0.6f,0.35f,0.78f,0.91f)
-  avatar(1.05f,0.2f,t+1.2f,0.98f,0.75f,0.34f);avatar(3.1f,0.8f,t+1.8f,0.48f,0.86f,0.57f)
+  val visible=sceneCharacters.distinct().take(5).ifEmpty { characterNames.distinct().take(1) }
+  val count=visible.size
+  visible.forEachIndexed { index,name ->
+   val x=if(count<=1) 0f else (index-(count-1)/2f)*2.35f
+   val seed=name.hashCode().ushr(1)
+   val r=0.32f+((seed and 255)/255f)*0.58f
+   val g=0.32f+(((seed ushr 8) and 255)/255f)*0.58f
+   val b=0.32f+(((seed ushr 16) and 255)/255f)*0.58f
+   avatar(x,0.2f,t+index*0.35f,r,g,b)
+  }
   EGLExt.eglPresentationTimeANDROID(display!!,win!!,presentationFrame*1_000_000_000L/15L)
   check(EGL14.eglSwapBuffers(display,win)){"3D frame encoding failed"}
  }
