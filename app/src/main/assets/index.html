@@ -224,14 +224,20 @@ function chooseStoryOption(index){
   return lines.join('\n');
  });
  const text=scenes.join('\n\n');
- const voiceText=(option.scenes||[]).flatMap(scene=>[scene.narration||'',...(scene.dialogue||[]).map(line=>line.line||'')]).map(s=>s.trim()).filter(Boolean).join('\n')||option.synopsis||option.title;
+  const voiceStyleByName=new Map((option.cast||[]).map(c=>[c.name||'',c.voiceStyle||'']));
+  const voiceSegments=[];
+  (option.scenes||[]).forEach(scene=>{
+   if((scene.narration||'').trim())voiceSegments.push({speaker:'راوی',text:scene.narration.trim(),voiceStyle:'warm, expressive, friendly storyteller'});
+   (scene.dialogue||[]).forEach(line=>{if((line.line||'').trim())voiceSegments.push({speaker:line.speaker||'کردار',text:line.line.trim(),voiceStyle:voiceStyleByName.get(line.speaker||'')||'',emotion:line.emotion||''});});
+  });
+  const voiceText=JSON.stringify(voiceSegments.length?voiceSegments:[{speaker:'راوی',text:option.synopsis||option.title,voiceStyle:'warm, expressive, friendly storyteller'}]);
  window.currentStory={title:option.title,kind:$('kind').value,cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:window.pendingStoryDuration,scenes:option.scenes};
  $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 720p / 1080p HD ویڈیو بنائیں</button><span id="videoStatus" class="muted"></span></div></div>';
  $('aiStatus').textContent='منتخب کہانی مکمل اسکرپٹ کے ساتھ تیار ہے ✓';
 }
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='قسط بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
 
-function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.text,window.currentStory.language||$('storyLanguage')?.value||'ur');}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
+function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.voiceText||window.currentStory.text,window.currentStory.language||$('storyLanguage')?.value||'ur');}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
 function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
 function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
