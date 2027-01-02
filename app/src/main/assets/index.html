@@ -260,7 +260,7 @@ window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.
 function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
  if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
- $('videoStatus').textContent='Preparing video…';
+ const status=$('videoStatusCard')||$('videoStatus');if(status)status.textContent='Preparing video…';
  const selectedKind=window.currentStory.kind||'Long Video'; const length=Math.min(parseInt(window.currentStory.durationSeconds||'180',10),600);
  const aspect=$('storyAspect')?$('storyAspect').value:'9:16';
  const quality=$('storyQuality')?$('storyQuality').value:'720p';
