@@ -48,6 +48,8 @@ class VideoExportInstrumentedTest {
             assertTrue("WebView did not finish loading the app.", ready)
             assertEquals("Multimodal Gemini bridge is not exposed to the WebView.", "\"function\"",
                 evaluate(web, "typeof window.AndroidTTS.generateStoryWithImage"))
+            assertEquals("Story-aware video bridge is not exposed to the WebView.", "\"function\"",
+                evaluate(web, "typeof window.AndroidTTS.createStoryVideo"))
 
             // Exercise the browser-side image selection callback and local project persistence.
             val testImage = "data:image/jpeg;base64,AA=="
@@ -59,19 +61,21 @@ class VideoExportInstrumentedTest {
                 evaluate(web, "localStorage.getItem('sk_reference_image')"))
 
             val story = "A child walks into a sunny garden and waves.\n\nA friendly bird flies down and greets the child.\n\nThey help a small flower grow and smile together."
+            val storyJson = """{"cast":[{"name":"Milo","role":"child"}],"scenes":[{"visual":"A sunny garden with trees and flowers","characters":["Milo"]},{"visual":"A friendly bird lands beside the flower","characters":["Milo","Bird"]},{"visual":"Milo helps a small flower grow beside a river","characters":["Milo"]}]}"""
             val js = """
                 window.__ciVideoResult = 'RUNNING';
                 window.onVideoReady = function(uri) { window.__ciVideoResult = 'READY|' + uri; };
                 window.onVideoError = function(message) { window.__ciVideoResult = 'ERROR|' + message; };
-                window.AndroidTTS.createVideo(
+                window.AndroidTTS.createStoryVideo(
                     'SAFWAN CI MP4 test',
-                    ${JSONObject.quote(story)},
-                    ${JSONObject.quote("[{\"text\":\"Hello! Welcome to our happy garden story.\"}]")},
+                    \${JSONObject.quote(story)},
+                    \${JSONObject.quote("[{\\"text\\":\\"Hello! Welcome to our happy garden story.\\"}]")},
                     5,
                     '9:16',
                     'CI Test',
                     'en',
-                    '720p'
+                    '720p',
+                    \${JSONObject.quote(storyJson)}
                 );
             """.trimIndent()
             evaluate(web, js)
