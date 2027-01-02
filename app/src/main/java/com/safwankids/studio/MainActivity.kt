@@ -351,8 +351,9 @@ class MainActivity : Activity() {
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
                     val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
+                    val isCiTest = kind.equals("CI Test", true)
                     val isShort = kind.equals("Short Video", true) || kind.equals("Shorts", true)
-                    val safeDuration = if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
+                    val safeDuration = if (isCiTest) durationSeconds.coerceIn(5, 10) else if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
                     val safeAspect = if (isShort) "9:16" else aspectRatio
                     videoStage = "rendering frames"
                     renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
