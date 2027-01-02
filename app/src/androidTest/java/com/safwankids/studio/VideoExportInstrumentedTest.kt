@@ -39,7 +39,7 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                 Thread.sleep(250)
             }
             assertTrue("WebView did not finish loading the app.", ready)
-            assertEquals("Multimodal Gemini bridge is not exposed to the WebView.", "\\\"function\\\"",
+            assertEquals("Multimodal Gemini bridge is not exposed to the WebView.", "\"function\"",
                 evaluate(web, "typeof window.AndroidTTS.generateStoryWithImage"))
 
             // Exercise the browser-side image selection callback and local project persistence.
