@@ -10,6 +10,8 @@
 <div class="panel">
 <label for="topic">آپ کیا بنانا چاہتے ہیں؟</label>
 <textarea id="topic" class="field" placeholder="اپنی کہانی، مکالمے، خیال یا مکمل ہدایات یہاں لکھیں…" rows="7"></textarea>
+<div class="row" style="align-items:center;margin:4px 0 10px"><button class="btn alt" type="button" onclick="pickReferenceImage()">🖼️ حوالہ تصویر منتخب کریں</button><button class="btn alt" type="button" id="removeReferenceImage" onclick="removeReferenceImage()" style="display:none">تصویر ہٹائیں</button></div>
+<div id="referenceImagePreview" class="muted" style="margin:0 0 12px"></div>
 <label for="storyLanguage">ویڈیو کی زبان</label>
 <select id="storyLanguage" class="field"><option value="ur" selected>اردو</option><option value="hi">हिन्दी</option><option value="en">English</option></select>
 <label for="storyAspect">ویڈیو فارمیٹ</label>
@@ -31,7 +33,7 @@
 </main>
 <nav class="tabs"><button class="active" data-page="home" onclick="show('home')">✨<span>AI Creator</span></button><button data-page="channel" onclick="show('channel')">👤<span>اکاؤنٹ</span></button></nav>
 <script>
-const $=id=>document.getElementById(id);let saved=JSON.parse(localStorage.getItem('sk_saved')||'[]'),uploads=JSON.parse(localStorage.getItem('sk_uploads')||'[]'),novels=JSON.parse(localStorage.getItem('sk_novels')||'[]');saved.forEach((s,i)=>{if(!s.id)s.id='legacy_'+i+'_'+Date.now();});
+const $=id=>document.getElementById(id);window.selectedReferenceImage=null;let saved=JSON.parse(localStorage.getItem('sk_saved')||'[]'),uploads=JSON.parse(localStorage.getItem('sk_uploads')||'[]'),novels=JSON.parse(localStorage.getItem('sk_novels')||'[]');saved.forEach((s,i)=>{if(!s.id)s.id='legacy_'+i+'_'+Date.now();});
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));if(id==='channel'){renderSaved();if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();}window.scrollTo(0,0)}
 function preset(cat){show('scripts');$('topic').value=cat+' کی ایک نئی بچوں کی کہانی'}
 function makeStory(){generateAIStory();}
@@ -185,6 +187,12 @@ function saveGeminiKey(){
  window.AndroidTTS.saveGeminiKey(key);$('geminiKey').value='';$('geminiStatus').textContent='API key اسی فون میں محفوظ ہوگئی ✓';
 }
 function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'text':'password';}
+function pickReferenceImage(){if(window.AndroidTTS?.pickReferenceImage){$('aiStatus').textContent='تصویر منتخب کریں…';window.AndroidTTS.pickReferenceImage();}else $('aiStatus').textContent='تصویر اپ لوڈ Android ایپ میں دستیاب ہے۔';}
+function renderReferenceImage(){const box=$('referenceImagePreview');if(!box)return;if(window.selectedReferenceImage?.dataUrl){box.innerHTML='<img alt="Reference image" src="'+window.selectedReferenceImage.dataUrl+'" style="display:block;max-width:100%;max-height:190px;object-fit:contain;border-radius:12px;border:1px solid #ffffff22"><span class="muted">حوالہ تصویر تیار ہے؛ AI اسے کہانی بنانے کے لیے دیکھے گا۔</span>';$('removeReferenceImage').style.display='inline-block';}else{box.textContent='اختیاری: ایک تصویر منتخب کریں تاکہ AI اسے کہانی کے لیے حوالہ بنا سکے۔';$('removeReferenceImage').style.display='none';}}
+function removeReferenceImage(){window.selectedReferenceImage=null;localStorage.removeItem('sk_reference_image');renderReferenceImage();$('aiStatus').textContent='حوالہ تصویر ہٹا دی گئی۔';}
+window.onReferenceImageSelected=function(raw){try{const item=typeof raw==='string'?JSON.parse(raw):raw;if(!item?.dataUrl?.startsWith('data:image/jpeg;base64,'))throw new Error('تصویر کا فارمیٹ درست نہیں۔');window.selectedReferenceImage=item;localStorage.setItem('sk_reference_image',item.dataUrl);renderReferenceImage();$('aiStatus').textContent='حوالہ تصویر محفوظ ہوگئی؛ AI اسے استعمال کرے گا۔';}catch(e){window.onReferenceImageError(e.message||'تصویر محفوظ نہیں ہو سکی۔');}};
+window.onReferenceImageCancelled=function(){$('aiStatus').textContent='تصویر منتخب کرنے کا عمل منسوخ ہوگیا۔';};
+window.onReferenceImageError=function(message){$('aiStatus').textContent='تصویر میں مسئلہ: '+(message||'دوبارہ کوشش کریں۔');};
 function generateAIStory(){
  const lang=$('storyLanguage')?.value||'ur',topic=$('topic').value.trim();
  if(!topic){$('aiStatus').textContent='پہلے اپنا پرامپٹ لکھیں۔';$('topic').focus();return;}
@@ -197,7 +205,7 @@ function generateAIStory(){
 duration;window.pendingStoryLanguage=lang;window.pendingStoryPrompt=prompt;window.pendingStoryJsonRetry=0;
  $('aiStatus').textContent='AI آپ کا پرامپٹ سمجھ کر ایک بہترین ویڈیو تیار کر رہا ہے…';
  $('output').innerHTML='';$('videoStatus').textContent='';
- window.AndroidTTS.generateStory(prompt);
+ if(window.selectedReferenceImage?.dataUrl)window.AndroidTTS.generateStory(prompt+'\\n\\nUse the uploaded reference image as visual guidance for the story characters, setting and mood. Keep the story original and child-safe.',window.selectedReferenceImage.dataUrl);else window.AndroidTTS.generateStory(prompt);
 }
 function parseAIJson(raw){
  const source=String(raw||'').replace(/^\uFEFF/,'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
@@ -221,7 +229,7 @@ window.onGeminiStory=function(raw){
   scenes.forEach(scene=>{if((scene.narration||'').trim())voiceSegments.push({speaker:'راوی',text:scene.narration.trim(),voiceStyle:'warm expressive storyteller, adult female',voiceGender:'female',emotion:'gentle'});(scene.dialogue||[]).forEach(d=>{if((d.line||'').trim()){const cast=castMap.get(d.speaker||'')||{};voiceSegments.push({speaker:d.speaker||'کردار',text:d.line.trim(),voiceStyle:[cast.voiceStyle||'warm expressive character voice',cast.voiceAge||'child'].join(', '),voiceGender:cast.voiceGender||'female',emotion:d.emotion||'natural'});}});});
   const voiceText=JSON.stringify(voiceSegments.length?voiceSegments:[{speaker:'راوی',text:option.synopsis||option.title,voiceStyle:'warm expressive storyteller',voiceGender:'female',emotion:'gentle'}]);
   const duration=Math.min(600,Math.max(30,Number(option.durationSeconds||window.pendingStoryDuration||180)));
-  window.currentStory={title:option.title,kind:'Long Video',cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:duration,scenes};
+  window.currentStory={title:option.title,kind:'Long Video',cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:duration,scenes,referenceImageData:window.selectedReferenceImage?.dataUrl||null};
   $('output').innerHTML='<div class="story"><h3>'+escapeHtml(option.title)+'</h3><p>'+escapeHtml(option.synopsis||'')+'</p><p class="muted">ایک ہی ویڈیو تیار کی جا رہی ہے۔</p></div>';
   $('aiStatus').textContent='اسکرپٹ تیار ہے؛ اب ویڈیو بن رہی ہے…';
   createStoryVideo();
@@ -278,5 +286,5 @@ window.onAudioEditError=function(message){alert('Audio edit failed: '+(message||
 window.addEventListener('load',function(){if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();});
 function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';setLanguage(l);}
 
-restoreLanguage();renderNovelList();renderUploadScriptOptions();
+restoreLanguage();try{const savedImage=localStorage.getItem('sk_reference_image');if(savedImage)window.selectedReferenceImage={dataUrl:savedImage,name:'reference-image.jpg'};}catch(_e){}renderReferenceImage();renderNovelList();renderUploadScriptOptions();
 </script></body></html>
