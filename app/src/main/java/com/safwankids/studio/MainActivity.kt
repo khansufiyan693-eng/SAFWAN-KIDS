@@ -57,6 +57,7 @@ import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
+    private data class VideoSceneVisual(val description: String, val characters: List<String>)
     private lateinit var web: WebView
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
@@ -382,8 +383,6 @@ class MainActivity : Activity() {
         fun createStoryVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String, storyJson: String) {
             createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, quality, storyJson)
         }
-
-        private data class VideoSceneVisual(val description: String, val characters: List<String>)
 
         private fun createVideoInternal(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String, storyJson: String) {
             if (!videoBusy.compareAndSet(false, true)) {
