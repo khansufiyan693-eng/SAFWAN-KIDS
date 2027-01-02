@@ -80,7 +80,7 @@ internal class Story3DEngine(private val target:Surface, private val width:Int, 
     shape(sphere,3f,1.7f,-3f,0.8f,1f,0.8f,0.18f,0.52f,0.24f)
    }
   }
-  val visible=sceneCharacters.distinct().take(5).ifEmpty { characterNames.distinct().take(1) }
+  val visible=sceneCharacters.distinct().take(5)
   val count=visible.size
   visible.forEachIndexed { index,name ->
    val x=if(count<=1) 0f else (index-(count-1)/2f)*2.35f
