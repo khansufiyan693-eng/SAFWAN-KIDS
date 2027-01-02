@@ -48,6 +48,8 @@ class VideoExportInstrumentedTest {
                 evaluate(web, "typeof window.AndroidTTS.generateStoryWithImage"))
             assertEquals("Story-aware video bridge is not exposed to the WebView.", "\"function\"",
                 evaluate(web, "typeof window.AndroidTTS.createStoryVideo"))
+            assertEquals("Separate audio editor bridge is not exposed to the WebView.", "\"function\"",
+                evaluate(web, "typeof window.AndroidTTS.editVideoAudio"))
 
             // Exercise the browser-side image selection callback and local project persistence.
             val testImage = "data:image/jpeg;base64,AA=="
@@ -89,6 +91,8 @@ class VideoExportInstrumentedTest {
             assertTrue("Video export did not finish within 180 seconds. Last state: $outcome", outcome.startsWith("READY|"))
             val uri = Uri.parse(outcome.removePrefix("READY|"))
             savedUri = uri
+            assertTrue("Add-audio action was not shown after the silent MP4 was saved.",
+                evaluate(web, "!!document.getElementById('editAudioAction')") == "\"true\"")
             assertEquals("content", uri.scheme)
             assertEquals("video/mp4", context.contentResolver.getType(uri))
 
