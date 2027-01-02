@@ -598,30 +598,64 @@ class MainActivity : Activity() {
         val apiKey = settings.getString("gemini_api_key", "").orEmpty().trim()
         if (apiKey.isBlank()) throw IllegalStateException("AI voice کے لیے پہلے اپنی Gemini API key محفوظ کریں۔")
         val locale = when (language) { "hi" -> "hi-IN"; "ur" -> "ur-IN"; else -> "en-IN" }
-        val segments = mutableListOf<Triple<String, String, String>>()
+        data class VoiceSegment(val speaker: String, val text: String, val style: String, val emotion: String, val gender: String)
+        val segments = mutableListOf<VoiceSegment>()
         try {
             val array = org.json.JSONArray(text)
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
                 val spoken = item.optString("text").trim()
-                if (spoken.isNotEmpty()) segments.add(Triple(item.optString("speaker", "راوی"), spoken, item.optString("voiceStyle", "") + " " + item.optString("emotion", "")))
+                if (spoken.isNotEmpty()) segments.add(
+                    VoiceSegment(
+                        item.optString("speaker", "راوی"),
+                        spoken,
+                        item.optString("voiceStyle", ""),
+                        item.optString("emotion", ""),
+                        item.optString("voiceGender", "")
+                    )
+                )
             }
         } catch (_: Exception) { }
-        if (segments.isEmpty()) segments.add(Triple("راوی", text.trim(), "warm friendly storyteller"))
-        val speakerIndices = linkedMapOf<String, Int>()
+        if (segments.isEmpty()) segments.add(VoiceSegment("راوی", text.trim(), "warm friendly storyteller", "gentle", "female"))
+        // Use voices confirmed for Urdu, Hindi and Indian English; never request a voice
+        // that is absent from one of the selected language's supported voice lists.
+        val femaleVoices = listOf("Aoede", "Autonoe", "Callirrhoe", "Gacrux", "Kore", "Laomedeia", "Leda")
+        val maleVoices = listOf("Charon", "Enceladus", "Fenrir", "Iapetus", "Orus", "Puck")
+        val assignedVoices = linkedMapOf<String, String>()
+        var femaleIndex = 0
+        var maleIndex = 0
         val pcm = java.io.ByteArrayOutputStream()
-        for ((speaker, segmentText, style) in segments) {
-            val lower = style.lowercase()
-            val speakerIndex = speakerIndices.getOrPut(speaker) { speakerIndices.size }
-            val male = Regex("\\b(male|boy|masculine|man)\\b").containsMatchIn(lower) || lower.contains("deep voice")
+        for (segment in segments) {
+            val speaker = segment.speaker
+            val lower = (segment.style + " " + segment.emotion).lowercase()
+            val gender = when {
+                segment.gender.equals("male", true) || segment.gender.equals("boy", true) -> "male"
+                segment.gender.equals("female", true) || segment.gender.equals("girl", true) -> "female"
+                Regex("\\b(male|boy|masculine|man)\\b").containsMatchIn(lower) || lower.contains("deep voice") -> "male"
+                else -> "female"
+            }
             val narrator = speaker == "راوی" || speaker.equals("Narrator", true)
-            val femaleVoices = listOf("Aoede", "Callirrhoe", "Leda", "Kore", "Sulafat", "Autonoe")
-            val maleVoices = listOf("Achird", "Charon", "Orus", "Fenrir", "Iapetus", "Puck")
-            val voiceId = if (narrator) "Aoede" else if (male) maleVoices[speakerIndex % maleVoices.size] else femaleVoices[speakerIndex % femaleVoices.size]
+            val voiceId = assignedVoices.getOrPut(speaker) {
+                when {
+                    narrator -> "Aoede"
+                    gender == "male" -> maleVoices[(maleIndex++).mod(maleVoices.size)]
+                    else -> femaleVoices[(femaleIndex++).mod(femaleVoices.size)]
+                }
+            }
             val voiceName = "$locale-Chirp3-HD-$voiceId"
-            val rate = if (lower.contains("calm") || lower.contains("gentle")) "92%" else if (lower.contains("excited") || lower.contains("energetic")) "102%" else "96%"
-            val pitch = if (male) "+0st" else "+2st"
-            val chunks = splitTtsText(segmentText, 4300)
+            val rate = when {
+                listOf("calm", "gentle", "sad", "soft", "tender").any { lower.contains(it) } -> "91%"
+                listOf("excited", "energetic", "happy", "joyful", "playful").any { lower.contains(it) } -> "104%"
+                listOf("whisper", "secret").any { lower.contains(it) } -> "88%"
+                else -> "96%"
+            }
+            val pitch = when {
+                lower.contains("deep") || lower.contains("mature") -> "-1st"
+                lower.contains("child") || lower.contains("young") || lower.contains("cute") -> "+3st"
+                gender == "female" -> "+2st"
+                else -> "+0st"
+            }
+            val chunks = splitTtsText(segment.text, 4300)
             for (chunk in chunks) {
                 var connection: HttpURLConnection? = null
                 try {
@@ -637,7 +671,7 @@ class MainActivity : Activity() {
                     val request = JSONObject()
                         .put("input", JSONObject().put("ssml", ssml))
                         .put("voice", JSONObject().put("languageCode", locale).put("name", voiceName))
-                        .put("audioConfig", JSONObject().put("audioEncoding", "LINEAR16").put("sampleRateHertz", 24000).put("speakingRate", 0.96))
+                        .put("audioConfig", JSONObject().put("audioEncoding", "LINEAR16").put("sampleRateHertz", 24000))
                     connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
                     val code = connection.responseCode
                     val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -655,7 +689,8 @@ class MainActivity : Activity() {
                     pcm.write(wav, dataStart, dataLength)
                 } finally { connection?.disconnect() }
             }
-            pcm.write(ByteArray(2400))
+            // Give each line and speaker a natural conversational pause.
+            pcm.write(ByteArray(7200))
         }
         val samples = pcm.toByteArray()
         if (samples.size < 4800) throw IllegalStateException("AI narration audio بہت مختصر یا خالی ہے۔")
