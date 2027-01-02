@@ -280,7 +280,7 @@ window.onAudioEditReady=function(uri){window.lastCreatedVideoUri=uri;const el=$(
 window.onAudioEditError=function(message){alert('Audio edit failed: '+(message||'Please try another audio file.'));};
 
 window.addEventListener('load',function(){if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();});
-function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';document.getElementById('language').value=l;setLanguage(l);}
+function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';setLanguage(l);}
 
 restoreLanguage();renderNovelList();renderUploadScriptOptions();
 </script></body></html>
