@@ -6,15 +6,18 @@
 <header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div></div></header>
 <main>
 <section id="home" class="page active">
-<div class="hero"><h2>✨ SAFWAN KIDS AI Creator</h2><p>اپنا خیال یا پوری کہانی لکھیں۔ AI خود کردار، آوازیں، مناظر اور ویڈیو تیار کرے گا۔</p></div>
+<div class="hero"><h2>✨ SAFWAN KIDS AI Creator</h2><p>اپنا خیال یا پوری کہانی لکھیں۔ AI اسکرپٹ اور کردار تیار کرے گا؛ فون کی دستیاب آواز سے narration اور ایپ کے موجودہ رینڈرر سے MP4 بنے گی۔</p></div>
 <div class="panel">
 <label for="topic">آپ کیا بنانا چاہتے ہیں؟</label>
 <textarea id="topic" class="field" placeholder="اپنی کہانی، مکالمے، خیال یا مکمل ہدایات یہاں لکھیں…" rows="7"></textarea>
+<div class="row" style="align-items:center;margin:4px 0 10px"><button class="btn alt" type="button" onclick="pickReferenceImage()">🖼️ حوالہ تصویر منتخب کریں</button><button class="btn alt" type="button" id="removeReferenceImage" onclick="removeReferenceImage()" style="display:none">تصویر ہٹائیں</button></div>
+<input id="referenceImageFile" type="file" accept="image/*" class="hidden" onchange="handleReferenceImageFile(event)">
+<div id="referenceImagePreview" class="muted" style="margin:0 0 12px"></div>
 <label for="storyLanguage">ویڈیو کی زبان</label>
 <select id="storyLanguage" class="field"><option value="ur" selected>اردو</option><option value="hi">हिन्दी</option><option value="en">English</option></select>
 <label for="storyAspect">ویڈیو فارمیٹ</label>
-<select id="storyAspect" class="field"><option value="9:16">9:16 — Reels / Shorts</option><option value="16:9">16:9 — YouTube</option><option value="1:1">1:1 — Square</option></select>
-<input id="kind" type="hidden" value="Long Video"><input id="storyDuration" type="hidden" value="180"><input id="storyQuality" type="hidden" value="1080p">
+<select id="storyAspect" class="field"><option value="16:9" selected>16:9 — YouTube</option><option value="9:16">9:16 — Reels / Shorts</option><option value="1:1">1:1 — Square</option></select>
+<label for="kind">ویڈیو کی قسم</label><select id="kind" class="field" onchange="updateDurationOptions()"><option value="Long Video" selected>Long Video</option><option value="Short Video">Short Video</option></select><input id="storyDuration" type="hidden" value="180"><input id="storyQuality" type="hidden" value="1080p">
 <button class="btn" style="width:100%;padding:16px;font-size:17px" onclick="generateAIStory()">✨ ایک بہترین ویڈیو بنائیں</button>
 <div id="aiStatus" class="muted" aria-live="polite"></div><div id="output"></div><span id="videoStatus" class="muted"></span>
 </div></section>
@@ -23,7 +26,7 @@
 
 <section id="channel" class="page">
 <div class="hero"><h2>👤 میرا اکاؤنٹ</h2><p>آپ کی سیٹنگز، بنائی گئی ویڈیوز اور لائبریری ایک جگہ۔</p></div>
-<div class="panel"><h3>AI سیٹنگز</h3><p class="muted">Gemini API key اسی فون میں محفوظ رہے گی۔ Cloud Text-to-Speech API بھی فعال ہونا ضروری ہے۔</p><input id="geminiKey" class="field" type="password" autocomplete="off" placeholder="Gemini API key"><div class="row"><button class="btn" onclick="saveGeminiKey()">API Key محفوظ کریں</button><button class="btn alt" onclick="toggleGeminiKey()">دکھائیں / چھپائیں</button></div><span id="geminiStatus" class="muted"></span></div>
+<div class="panel"><h3>AI سیٹنگز</h3><p class="muted">Gemini API key صرف کہانی بنانے کے لیے ہے۔ آواز فون کے مقامی Text-to-Speech انجن سے بنتی ہے؛ اردو، ہندی یا انگریزی وائس ڈیٹا فون میں انسٹال ہونا ضروری ہے۔ کوئی Cloud TTS یا Paid Billing خودکار طور پر استعمال نہیں ہوتی۔</p><input id="geminiKey" class="field" type="password" autocomplete="off" placeholder="Gemini API key"><div class="row"><button class="btn" onclick="saveGeminiKey()">API Key محفوظ کریں</button><button class="btn alt" onclick="toggleGeminiKey()">دکھائیں / چھپائیں</button></div><span id="geminiStatus" class="muted"></span></div>
 <div class="panel"><h3>📚 میری لائبریری</h3><div id="saved"></div><div id="uploads"></div><span id="uploadCount" class="muted"></span></div>
 <div class="panel"><h3>🔗 سوشل اکاؤنٹس</h3><label>Publisher Worker URL</label><input id="publisherUrl" class="field" placeholder="https://your-worker.workers.dev"><label>Pairing Secret</label><input id="publisherSecret" class="field" type="password" placeholder="Publisher secret"><div class="row"><button class="btn" onclick="savePublisherSettings()">سیٹنگز محفوظ کریں</button><button class="btn alt" onclick="publisherRefresh()">کنکشن چیک</button></div><div id="publisherStatus" class="muted"></div><div class="row"><button class="btn alt" onclick="connectPublisher('youtube')">YouTube</button><button class="btn alt" onclick="connectPublisher('facebook')">Facebook</button><button class="btn alt" onclick="connectPublisher('instagram')">Instagram</button></div><input id="uploadScript" type="hidden" value=""><input id="ytTitle" type="hidden" value=""><textarea id="publishDescription" hidden></textarea><span id="uploadStatus" class="muted"></span></div>
 </section>
@@ -31,25 +34,19 @@
 </main>
 <nav class="tabs"><button class="active" data-page="home" onclick="show('home')">✨<span>AI Creator</span></button><button data-page="channel" onclick="show('channel')">👤<span>اکاؤنٹ</span></button></nav>
 <script>
-const $=id=>document.getElementById(id);let saved=JSON.parse(localStorage.getItem('sk_saved')||'[]'),uploads=JSON.parse(localStorage.getItem('sk_uploads')||'[]'),novels=JSON.parse(localStorage.getItem('sk_novels')||'[]');saved.forEach((s,i)=>{if(!s.id)s.id='legacy_'+i+'_'+Date.now();});
+const $=id=>document.getElementById(id);window.selectedReferenceImage=null;let saved=JSON.parse(localStorage.getItem('sk_saved')||'[]'),uploads=JSON.parse(localStorage.getItem('sk_uploads')||'[]'),novels=JSON.parse(localStorage.getItem('sk_novels')||'[]');saved.forEach((s,i)=>{if(!s.id)s.id='legacy_'+i+'_'+Date.now();});
 function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));if(id==='channel'){renderSaved();if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();}window.scrollTo(0,0)}
 function preset(cat){show('scripts');$('topic').value=cat+' کی ایک نئی بچوں کی کہانی'}
 function makeStory(){generateAIStory();}
 function updateDurationOptions(){
  const kind=$('kind').value, duration=$('storyDuration');
- Array.from(duration.options).forEach(o=>{o.hidden=kind==='Short Video'&&Number(o.value)>60;});
- if(kind==='Short Video'&&Number(duration.value)>60)duration.value='60';
- if(kind==='Short Video')$('storyAspect').value='9:16';
+ if(kind==='Short Video'){duration.value='60';$('storyAspect').value='9:16';}
+ else{duration.value='180';if($('storyAspect').value==='9:16')$('storyAspect').value='16:9';}
 }
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveCurrent(){if(!window.currentStory)return;if(window.currentStory.id&&saved.some(s=>s.id===window.currentStory.id)){alert(({en:'This script is already saved.',hi:'यह स्क्रिप्ट पहले से सेव है।',ur:'یہ اسکرپٹ پہلے ہی محفوظ ہے۔'})[currentAppLanguage()]);return;}const item={...window.currentStory,id:window.currentStory.id||('sk_'+Date.now()+'_'+Math.random().toString(36).slice(2,8))};window.currentStory=item;saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();renderUploadScriptOptions();alert(({en:'Script saved',hi:'स्क्रिप्ट सेव हो गई',ur:'اسکرپٹ محفوظ ہوگیا'})[currentAppLanguage()])}
 function copyText(){if(!window.currentStory)return;if(window.AndroidTTS&&window.AndroidTTS.copy){window.AndroidTTS.copy(window.currentStory.text)}else if(navigator.clipboard?.writeText){navigator.clipboard.writeText(window.currentStory.text)}}
-function renderSaved(){
- const empty={en:'No scripts saved yet.',hi:'अभी कोई स्क्रिप्ट सेव नहीं है।',ur:'ابھی کوئی اسکرپٹ محفوظ نہیں۔'}[currentAppLanguage()];
- $('saved').innerHTML=saved.length?saved.map(s=>'<div class="story"><h4>'+escapeHtml(s.title)+'</h4><span class="muted">'+escapeHtml(s.date)+'</span><p>'+escapeHtml(s.text)+'</p></div>').join(''):'<div class="panel muted">'+empty+'</div>';
-}
-
 function renderSaved(){
  $('saved').innerHTML=saved.length?saved.map(s=>'<div class="story"><h4>'+escapeHtml(s.title)+'</h4><p>'+escapeHtml(s.text)+'</p><span class="chip">'+escapeHtml(s.kind||'Script')+'</span></div>').join(''):'<div class="empty">ابھی کوئی محفوظ اسکرپٹ نہیں۔</div>';
  renderUploadScriptOptions();
@@ -185,19 +182,28 @@ function saveGeminiKey(){
  window.AndroidTTS.saveGeminiKey(key);$('geminiKey').value='';$('geminiStatus').textContent='API key اسی فون میں محفوظ ہوگئی ✓';
 }
 function toggleGeminiKey(){const e=$('geminiKey');e.type=e.type==='password'?'text':'password';}
+function pickReferenceImage(){if(window.AndroidTTS?.pickReferenceImage){$('aiStatus').textContent='تصویر منتخب کریں…';window.AndroidTTS.pickReferenceImage();}else $('referenceImageFile').click();}
+function handleReferenceImageFile(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;if(!file.type.startsWith('image/')){$('aiStatus').textContent='صرف تصویر فائل منتخب کریں۔';return;}if(file.size>12*1024*1024){$('aiStatus').textContent='تصویر 12 MB سے بڑی ہے؛ چھوٹی تصویر منتخب کریں۔';return;}const reader=new FileReader();reader.onerror=()=>{$('aiStatus').textContent='تصویر پڑھی نہیں جا سکی۔';};reader.onload=()=>{const img=new Image();img.onerror=()=>{$('aiStatus').textContent='تصویر کھولی نہیں جا سکی۔';};img.onload=()=>{const scale=Math.min(1,768/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);let dataUrl=canvas.toDataURL('image/jpeg',.78);if(dataUrl.length>950000)dataUrl=canvas.toDataURL('image/jpeg',.58);if(dataUrl.length>1000000){$('aiStatus').textContent='تصویر چھوٹی نہیں ہو سکی؛ دوسری تصویر منتخب کریں۔';return;}window.onReferenceImageSelected({dataUrl,name:file.name});};img.src=reader.result;};reader.readAsDataURL(file);}
+function renderReferenceImage(){const box=$('referenceImagePreview');if(!box)return;if(window.selectedReferenceImage?.dataUrl){box.innerHTML='<img alt="Reference image" src="'+window.selectedReferenceImage.dataUrl+'" style="display:block;max-width:100%;max-height:190px;object-fit:contain;border-radius:12px;border:1px solid #ffffff22"><span class="muted">حوالہ تصویر تیار ہے؛ AI اسے کہانی بنانے کے لیے دیکھے گا۔</span>';$('removeReferenceImage').style.display='inline-block';}else{box.textContent='اختیاری: ایک تصویر منتخب کریں تاکہ AI اسے کہانی کے لیے حوالہ بنا سکے۔';$('removeReferenceImage').style.display='none';}}
+function removeReferenceImage(){window.selectedReferenceImage=null;localStorage.removeItem('sk_reference_image');renderReferenceImage();$('aiStatus').textContent='حوالہ تصویر ہٹا دی گئی۔';}
+window.onReferenceImageSelected=function(raw){try{const item=typeof raw==='string'?JSON.parse(raw):raw;if(!item?.dataUrl?.startsWith('data:image/jpeg;base64,'))throw new Error('تصویر کا فارمیٹ درست نہیں۔');window.selectedReferenceImage=item;localStorage.setItem('sk_reference_image',item.dataUrl);renderReferenceImage();$('aiStatus').textContent='حوالہ تصویر محفوظ ہوگئی؛ AI اسے استعمال کرے گا۔';}catch(e){window.onReferenceImageError(e.message||'تصویر محفوظ نہیں ہو سکی۔');}};
+window.onReferenceImageCancelled=function(){$('aiStatus').textContent='تصویر منتخب کرنے کا عمل منسوخ ہوگیا۔';};
+window.onReferenceImageError=function(message){$('aiStatus').textContent='تصویر میں مسئلہ: '+(message||'دوبارہ کوشش کریں۔');};
 function generateAIStory(){
  const lang=$('storyLanguage')?.value||'ur',topic=$('topic').value.trim();
  if(!topic){$('aiStatus').textContent='پہلے اپنا پرامپٹ لکھیں۔';$('topic').focus();return;}
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI سہولت Android ایپ میں دستیاب ہے۔';return;}
- const aspect=$('storyAspect')?.value||'9:16';
- const duration=180;
+ const promptKind=/\b(short|shorts|reel|reels)\b|شارٹ|مختصر/i.test(topic)?'Short Video':/\b(long\s+video|full(?:\s+length)?\s+video)\b|طویل\s+ویڈیو|لمبی\s+ویڈیو/i.test(topic)?'Long Video':null;
+ const kind=promptKind||$('kind')?.value||'Long Video';
+ $('kind').value=kind;updateDurationOptions();
+ const duration=Number($('storyDuration').value)|| (kind==='Short Video'?60:180);
+ const aspect=$('storyAspect')?.value||(kind==='Short Video'?'9:16':'16:9');
  const language=lang==='ur'?'natural fluent Urdu':lang==='hi'?'natural fluent Hindi':'natural fluent English';
- const prompt='Return ONLY valid JSON, no markdown. Create ONE outstanding original child-safe animated video for SAFWAN KIDS. Output language: '+language+'. User prompt or full script: '+topic+'. Video format: '+aspect+'. Target duration: if user specifies a duration follow it; otherwise choose the best concise duration between 30 and 180 seconds. Understand any supplied story exactly; preserve its plot, roles, relationships and intended meaning. Infer cast, setting, scenes and visual style from the prompt. Do not force recurring SAFWAN KIDS characters unless explicitly requested. For every speaking character define name, role, detailed consistent visualDescription, voiceGender (exactly male or female), voiceAge (child, young adult or adult), and a distinctive voiceStyle. Voice direction: beautiful, warm, natural, expressive children\'s animation performance; clear native Urdu/Hindi/Indian English pronunciation; soft rounded tone, human rhythm and believable emotion, never robotic or flat. Each character must keep the SAME assigned voice identity throughout the whole story, distinct from every other speaker. Do not imitate, clone or reproduce any Suno voice or any real person. Give child characters age-appropriate bright, gentle voices; give animal characters a charming but understandable character voice without cartoonish distortion. Keep each speaker assigned only their own dialogue. For every dialogue line, specify emotion and performance cues such as tender, curious, playful, worried, surprised, brave, joyful or soothing; vary pace and pitch naturally. Use a warm expressive storyteller narrator only where useful. Match voice emotion, estimated timing, pauses, lip movement cues and scene actions to the spoken lines. Create a coherent beginning, development, climax and satisfying ending. Every scene must be visually filmable, with clear action, camera, lighting, expressions and movement. Return one story object with title, synopsis, cast, scenes. Each scene: visual, characters, narration, dialogue array of {speaker,line,emotion,estimatedSeconds}, soundEffects array, and optional ambience description. JSON schema: {"story":{"title":"...","synopsis":"...","cast":[{"name":"...","role":"...","visualDescription":"...","voiceGender":"female","voiceAge":"child","voiceStyle":"bright, warm, playful, soft rounded timbre"}],"scenes":[{"visual":"...","characters":["..."],"narration":"...","dialogue":[{"speaker":"...","line":"...","emotion":"joyful","estimatedSeconds":3}],"soundEffects":["..."],"ambience":"..."}]}}. Return ONE story only. No alternative versions.';
- window.pendingStoryDuration=duration;window.pendingStoryLanguage=lang;window.pendingStoryPrompt=prompt;window.pendingStoryJsonRetry=0;
-duration;window.pendingStoryLanguage=lang;window.pendingStoryPrompt=prompt;window.pendingStoryJsonRetry=0;
+ const prompt='Return ONLY valid JSON, no markdown. Create ONE outstanding original child-safe animated video for SAFWAN KIDS. Output language: '+language+'. User prompt or full script: '+topic+'. Video type: '+kind+'. Video format: '+aspect+'. Target duration: '+(kind==='Short Video'?'30 to 60 seconds maximum':'if user specifies a duration follow it; otherwise choose the best concise duration between 30 and 180 seconds')+'. Understand any supplied story exactly; preserve its plot, roles, relationships and intended meaning. Infer cast, setting, scenes and visual style from the prompt. Do not force recurring SAFWAN KIDS characters unless explicitly requested. For every speaking character define name, role, detailed consistent visualDescription, voiceGender (exactly male or female), voiceAge (child, young adult or adult), and a distinctive voiceStyle. Voice direction: beautiful, warm, natural, expressive children\'s animation performance; clear native Urdu/Hindi/Indian English pronunciation; soft rounded tone, human rhythm and believable emotion, never robotic or flat. Each character must keep the SAME assigned voice identity throughout the whole story, distinct from every other speaker. Do not imitate, clone or reproduce any Suno voice or any real person. Give child characters age-appropriate bright, gentle voices; give animal characters a charming but understandable character voice without cartoonish distortion. Keep each speaker assigned only their own dialogue. For every dialogue line, specify emotion and performance cues such as tender, curious, playful, worried, surprised, brave, joyful or soothing; vary pace and pitch naturally. Use a warm expressive storyteller narrator only where useful. Match voice emotion, estimated timing, pauses, lip movement cues and scene actions to the spoken lines. Create a coherent beginning, development, climax and satisfying ending. Every scene must be visually filmable, with clear action, camera, lighting, expressions and movement. Return one story object with title, synopsis, cast, scenes. Each scene: visual, characters, narration, dialogue array of {speaker,line,emotion,estimatedSeconds}, soundEffects array, and optional ambience description. JSON schema: {"story":{"title":"...","synopsis":"...","cast":[{"name":"...","role":"...","visualDescription":"...","voiceGender":"female","voiceAge":"child","voiceStyle":"bright, warm, playful, soft rounded timbre"}],"scenes":[{"visual":"...","characters":["..."],"narration":"...","dialogue":[{"speaker":"...","line":"...","emotion":"joyful","estimatedSeconds":3}],"soundEffects":["..."],"ambience":"..."}]}}. Return ONE story only. No alternative versions.';
+ window.pendingStoryDuration=duration;window.pendingStoryKind=kind;window.pendingStoryLanguage=lang;window.pendingStoryPrompt=prompt;window.pendingStoryJsonRetry=0;
  $('aiStatus').textContent='AI آپ کا پرامپٹ سمجھ کر ایک بہترین ویڈیو تیار کر رہا ہے…';
  $('output').innerHTML='';$('videoStatus').textContent='';
- window.AndroidTTS.generateStory(prompt);
+ if(window.selectedReferenceImage?.dataUrl)window.AndroidTTS.generateStoryWithImage(prompt+'\n\nUse the uploaded reference image as visual guidance for the story characters, setting and mood. Keep the story original and child-safe.',window.selectedReferenceImage.dataUrl);else window.AndroidTTS.generateStory(prompt);
 }
 function parseAIJson(raw){
  const source=String(raw||'').replace(/^\uFEFF/,'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
@@ -221,7 +227,7 @@ window.onGeminiStory=function(raw){
   scenes.forEach(scene=>{if((scene.narration||'').trim())voiceSegments.push({speaker:'راوی',text:scene.narration.trim(),voiceStyle:'warm expressive storyteller, adult female',voiceGender:'female',emotion:'gentle'});(scene.dialogue||[]).forEach(d=>{if((d.line||'').trim()){const cast=castMap.get(d.speaker||'')||{};voiceSegments.push({speaker:d.speaker||'کردار',text:d.line.trim(),voiceStyle:[cast.voiceStyle||'warm expressive character voice',cast.voiceAge||'child'].join(', '),voiceGender:cast.voiceGender||'female',emotion:d.emotion||'natural'});}});});
   const voiceText=JSON.stringify(voiceSegments.length?voiceSegments:[{speaker:'راوی',text:option.synopsis||option.title,voiceStyle:'warm expressive storyteller',voiceGender:'female',emotion:'gentle'}]);
   const duration=Math.min(600,Math.max(30,Number(option.durationSeconds||window.pendingStoryDuration||180)));
-  window.currentStory={title:option.title,kind:'Long Video',cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:duration,scenes};
+  window.currentStory={title:option.title,kind:window.pendingStoryKind||$('kind')?.value||'Long Video',cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:window.pendingStoryKind==='Short Video'?Math.min(60,duration):duration,scenes,referenceImageData:window.selectedReferenceImage?.dataUrl||null};
   $('output').innerHTML='<div class="story"><h3>'+escapeHtml(option.title)+'</h3><p>'+escapeHtml(option.synopsis||'')+'</p><p class="muted">ایک ہی ویڈیو تیار کی جا رہی ہے۔</p></div>';
   $('aiStatus').textContent='اسکرپٹ تیار ہے؛ اب ویڈیو بن رہی ہے…';
   createStoryVideo();
@@ -246,37 +252,38 @@ function chooseStoryOption(index){
   });
   const voiceText=JSON.stringify(voiceSegments.length?voiceSegments:[{speaker:'راوی',text:option.synopsis||option.title,voiceStyle:'warm, expressive, friendly storyteller'}]);
  window.currentStory={title:option.title,kind:$('kind').value,cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:window.pendingStoryDuration,scenes:option.scenes};
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn alt" onclick="speakStory()">🔊 آواز سنیں</button><button class="btn alt" onclick="stopStoryVoice()">■</button><button class="btn" onclick="createStoryVideo()">🎞 720p / 1080p HD ویڈیو بنائیں</button><span id="videoStatus" class="muted"></span></div></div>';
+ $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn" onclick="createStoryVideo()">🎞 720p / 1080p HD ویڈیو بنائیں</button><span id="videoStatusCard" class="muted"></span></div></div>';
  $('aiStatus').textContent='منتخب کہانی مکمل اسکرپٹ کے ساتھ تیار ہے ✓';
 }
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='قسط بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
 
-function speakStory(){if(!window.currentStory)return; if(window.AndroidTTS&&window.AndroidTTS.speak){window.AndroidTTS.speak(window.currentStory.voiceText||window.currentStory.text,window.currentStory.language||$('storyLanguage')?.value||'ur');}else{alert(({en:'Voice playback is available in the Android app.',hi:'वॉइस प्लेबैक Android ऐप में उपलब्ध है।',ur:'آواز سننے کا فیچر Android ایپ میں دستیاب ہے۔'})[currentAppLanguage()]);}}
-function stopStoryVoice(){if(window.AndroidTTS&&window.AndroidTTS.stop)window.AndroidTTS.stop();}
 function createStoryVideo(){
  if(!window.currentStory){alert(({en:'Generate a script first.',hi:'पहले स्क्रिप्ट बनाएं।',ur:'پہلے اسکرپٹ تیار کریں۔'})[currentAppLanguage()]);return}
  if(!window.AndroidTTS||!window.AndroidTTS.createVideo){alert('MP4 video creation is available in the installed Android app.');return}
- $('videoStatus').textContent='Preparing video…';
+ const status=$('videoStatusCard')||$('videoStatus');if(status)status.textContent='Preparing video…';
  const selectedKind=window.currentStory.kind||'Long Video'; const length=Math.min(parseInt(window.currentStory.durationSeconds||'180',10),600);
  const aspect=$('storyAspect')?$('storyAspect').value:'9:16';
  const quality=$('storyQuality')?$('storyQuality').value:'720p';
-  window.AndroidTTS.createVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,window.currentStory.voiceText||window.currentStory.title,length,aspect,selectedKind,window.currentStory.language||$('storyLanguage')?.value||'ur',quality);
+  window.AndroidTTS.createStoryVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,window.currentStory.voiceText||window.currentStory.title,length,aspect,selectedKind,window.currentStory.language||$('storyLanguage')?.value||'ur',quality,JSON.stringify({cast:window.currentStory.cast||[],scenes:window.currentStory.scenes||[]}));
  window.pendingVideoKind=window.currentStory.kind;
 }
-window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
+window.onVideoProgress=function(p){const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
 window.onVideoReady=function(uri){
  window.lastCreatedVideoUri=uri;
- if(window.currentStory){const item={...window.currentStory,videoUri:uri,createdAt:new Date().toISOString(),id:window.currentStory.id||('video_'+Date.now())};saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}
- const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';
+ if(window.currentStory){if(!window.currentStory.id)window.currentStory.id='video_'+Date.now();window.currentStory.videoUri=uri;const item={...window.currentStory,videoUri:uri,createdAt:new Date().toISOString()};const existingIndex=saved.findIndex(s=>s.id===item.id);if(existingIndex>=0)saved[existingIndex]=item;else saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}
+ const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='خاموش MP4 گیلری میں محفوظ ہوگئی ✓';
  const old=$('editAudioAction');if(old)old.remove();
- alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');
+ const action=document.createElement('button');action.id='editAudioAction';action.className='btn alt';action.textContent='اصل Suno آڈیو شامل کریں';
+ action.onclick=function(){if(window.AndroidTTS?.editVideoAudio)window.AndroidTTS.editVideoAudio(uri);else alert('Audio editing is available in the Android app.');};
+ if(el?.parentNode)el.parentNode.appendChild(action);
+ alert('خاموش ویڈیو Gallery میں محفوظ ہوگئی ہے۔ اصل Suno آڈیو شامل کرنے کے لیے “اصل Suno آڈیو شامل کریں” دبائیں۔');
 };
-window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
-window.onAudioEditReady=function(uri){window.lastCreatedVideoUri=uri;const el=$('videoStatus');if(el)el.textContent='Audio added — edited video saved to Gallery ✓';alert('Audio has been added to your Long Video. The edited MP4 is saved in Gallery.');};
+window.onVideoError=function(message){const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
+window.onAudioEditReady=function(uri){const previousUri=window.lastCreatedVideoUri;window.lastCreatedVideoUri=uri;const item=saved.find(x=>x.videoUri===previousUri)||saved[0];if(item){item.videoUri=uri;item.audioAdded=true;localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='اصل آڈیو شامل ہوگئی — مکمل ویڈیو Gallery میں محفوظ ✓';alert('اصل آڈیو شامل ہوگئی ہے۔ مکمل MP4 Gallery میں محفوظ ہوگئی۔');};
 window.onAudioEditError=function(message){alert('Audio edit failed: '+(message||'Please try another audio file.'));};
 
 window.addEventListener('load',function(){if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();});
 function restoreLanguage(){const l=localStorage.getItem('sk_language')||'ur';setLanguage(l);}
 
-restoreLanguage();renderNovelList();renderUploadScriptOptions();
+restoreLanguage();try{const savedImage=localStorage.getItem('sk_reference_image');if(savedImage)window.selectedReferenceImage={dataUrl:savedImage,name:'reference-image.jpg'};}catch(_e){}renderReferenceImage();renderNovelList();renderUploadScriptOptions();
 </script></body></html>

@@ -8,6 +8,13 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
 import android.media.MediaCodecInfo
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import android.view.ViewGroup
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -23,6 +30,10 @@ import android.media.MediaMuxer
 import android.media.MediaPlayer
 import android.media.MediaFormat
 import java.nio.ByteBuffer
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
+import android.util.Base64
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -46,6 +57,7 @@ import kotlin.concurrent.thread
 import kotlin.math.min
 
 class MainActivity : Activity() {
+    private data class VideoSceneVisual(val description: String, val characters: List<String>)
     private lateinit var web: WebView
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
@@ -53,6 +65,7 @@ class MainActivity : Activity() {
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
     private val requestEditAudio = 7103
+    private val requestReferenceImage = 7104
     private var pendingVideoForAudio: Uri? = null
     private var speechPlayer: MediaPlayer? = null
 
@@ -62,7 +75,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun requestGemini(prompt: String) {
+    private fun requestGemini(prompt: String, imageDataUrl: String? = null) {
         val key = settings.getString("gemini_api_key", null)
         if (key.isNullOrBlank()) {
             jsCallback("onGeminiError", JSONObject.quote("پہلے چینل/سیٹنگز میں Gemini API key محفوظ کریں۔"))
@@ -80,9 +93,18 @@ class MainActivity : Activity() {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("x-goog-api-key", key)
                 }
+                val inputValue: Any = if (!imageDataUrl.isNullOrBlank() && imageDataUrl.contains(",")) {
+                    val encodedImage = imageDataUrl.substringAfter(",", "")
+                    if (encodedImage.isBlank() || encodedImage.length > 1_000_000) {
+                        throw IllegalArgumentException("تصویر بہت بڑی ہے؛ چھوٹی تصویر منتخب کریں۔")
+                    }
+                    org.json.JSONArray()
+                        .put(JSONObject().put("type", "image").put("mime_type", "image/jpeg").put("data", encodedImage))
+                        .put(JSONObject().put("type", "text").put("text", prompt))
+                } else prompt
                 val body = JSONObject()
                     .put("model", "gemini-3.5-flash-lite")
-                    .put("input", prompt)
+                    .put("input", inputValue)
                     .put("store", false)
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
@@ -116,15 +138,49 @@ class MainActivity : Activity() {
         }
     }
 
+    @Synchronized
+    private fun publisherClientToken(base: String, pairingSecret: String): String {
+        val saved = settings.getString("publisher_client_token", "").orEmpty()
+        if (saved.isNotBlank()) return saved
+        var clientId = settings.getString("publisher_client_id", "").orEmpty()
+        if (clientId.isBlank()) {
+            clientId = java.util.UUID.randomUUID().toString()
+            settings.edit().putString("publisher_client_id", clientId).apply()
+        }
+        val connection = (URL(base + "/api/pair").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer " + pairingSecret)
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+        try {
+            connection.outputStream.use {
+                it.write(JSONObject().put("client_id", clientId).toString().toByteArray(Charsets.UTF_8))
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", raw.ifBlank { "HTTP $code" }) }
+            if (code !in 200..299) throw IllegalStateException(result.optString("error", "Publisher pairing failed (HTTP $code)"))
+            val token = result.optString("client_token")
+            if (token.isBlank()) throw IllegalStateException("Publisher نے محفوظ device token واپس نہیں کیا۔")
+            settings.edit().putString("publisher_client_token", token).apply()
+            return token
+        } finally { connection.disconnect() }
+    }
+
     private fun publisherRequest(path: String, method: String, body: JSONObject? = null): JSONObject {
         val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
         val secret = settings.getString("publisher_secret", "").orEmpty()
         if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher Worker URL اور Pairing Secret محفوظ کریں۔")
+        val clientToken = publisherClientToken(base, secret)
         val conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 20000
             readTimeout = 180000
-            setRequestProperty("Authorization", "Bearer " + secret)
+            setRequestProperty("Authorization", "Bearer " + clientToken)
             if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8") }
         }
         try {
@@ -145,6 +201,7 @@ class MainActivity : Activity() {
                 val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
                 val secret = settings.getString("publisher_secret", "").orEmpty()
                 if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
+                val clientToken = publisherClientToken(base, secret)
                 val uri = Uri.parse(uriText)
                 val fileInfo: Pair<Long, java.io.InputStream> = when (uri.scheme) {
                     "content" -> {
@@ -177,7 +234,7 @@ class MainActivity : Activity() {
                     readTimeout = 600000
                     doOutput = true
                     setFixedLengthStreamingMode(size)
-                    setRequestProperty("Authorization", "Bearer " + secret)
+                    setRequestProperty("Authorization", "Bearer " + clientToken)
                     setRequestProperty("Content-Type", "video/mp4")
                     setRequestProperty("X-Video-Size", size.toString())
                 }
@@ -211,7 +268,7 @@ class MainActivity : Activity() {
                 jsCallback("onPublisherError", JSONObject.quote("Worker کا HTTPS URL اور Pairing Secret درج کریں۔"))
                 return
             }
-            settings.edit().putString("publisher_url", clean).putString("publisher_secret", pairingSecret.trim()).apply()
+            settings.edit().putString("publisher_url", clean).putString("publisher_secret", pairingSecret.trim()).remove("publisher_client_token").apply()
             jsCallback("onPublisherConfigured", "true")
         }
         @JavascriptInterface
@@ -249,6 +306,22 @@ class MainActivity : Activity() {
         fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()
         @JavascriptInterface
         fun generateStory(prompt: String) { requestGemini(prompt) }
+        @JavascriptInterface
+        fun generateStoryWithImage(prompt: String, imageDataUrl: String) { requestGemini(prompt, imageDataUrl) }
+        @JavascriptInterface
+        fun pickReferenceImage() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                    }
+                    startActivityForResult(intent, requestReferenceImage)
+                } catch (e: Exception) {
+                    jsCallback("onReferenceImageError", JSONObject.quote(e.message ?: "تصویر منتخب نہیں ہو سکی۔"))
+                }
+            }
+        }
         @JavascriptInterface
         fun speak(text: String, language: String) {
             if (text.isBlank()) return
@@ -333,13 +406,22 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
-            createVideo(title, script, voiceText, durationSeconds, aspectRatio, kind, language, "720p")
+            createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, "720p", "{}")
         }
 
         @JavascriptInterface
         fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String) {
+            createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, quality, "{}")
+        }
+
+        @JavascriptInterface
+        fun createStoryVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String, storyJson: String) {
+            createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, quality, storyJson)
+        }
+
+        private fun createVideoInternal(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String, storyJson: String) {
             if (!videoBusy.compareAndSet(false, true)) {
-                jsCallback("onVideoError", "\"A video is already being created.\"")
+                jsCallback("onVideoError", JSONObject.quote("A video is already being created."))
                 return
             }
             thread(name = "SafwanVideoRender") {
@@ -348,37 +430,47 @@ class MainActivity : Activity() {
                     val safeTitle = title.ifBlank { "SAFWAN KIDS Story" }.take(90)
                     val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(30)
                     if (scenes.isEmpty()) throw IllegalArgumentException("Create a script first.")
+                    val story = try { JSONObject(storyJson) } catch (_: Exception) { JSONObject() }
+                    val cast = mutableListOf<String>()
+                    val castArray = story.optJSONArray("cast")
+                    if (castArray != null) for (i in 0 until castArray.length()) {
+                        val character = castArray.optJSONObject(i) ?: continue
+                        val name = character.optString("name").trim()
+                        if (name.isNotEmpty() && !cast.contains(name)) cast.add(name)
+                    }
+                    val visualScenes = mutableListOf<VideoSceneVisual>()
+                    val sceneArray = story.optJSONArray("scenes")
+                    if (sceneArray != null) for (i in 0 until sceneArray.length()) {
+                        val scene = sceneArray.optJSONObject(i) ?: continue
+                        val visible = mutableListOf<String>()
+                        val names = scene.optJSONArray("characters")
+                        if (names != null) for (j in 0 until names.length()) {
+                            val name = names.optString(j).trim()
+                            if (name.isNotEmpty() && !visible.contains(name)) visible.add(name)
+                        }
+                        visualScenes.add(VideoSceneVisual(scene.optString("visual"), visible))
+                    }
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
-                    val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
+                    val temp = File(dir, "safwan_\${System.currentTimeMillis()}.mp4")
                     val isCiTest = kind.equals("CI Test", true)
                     val isShort = kind.equals("Short Video", true) || kind.equals("Shorts", true)
                     val safeDuration = if (isCiTest) durationSeconds.coerceIn(5, 10) else if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
                     val safeAspect = if (isShort) "9:16" else aspectRatio
-                    videoStage = "rendering frames"
-                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
+                    videoStage = "rendering story-specific scenes"
+                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality, cast, visualScenes)
                     jsCallback("onVideoProgress", "98")
-                    val savedUri = if (voiceText.isNotBlank()) {
-                        videoStage = "generating natural AI narration"
-                        val wav = File(dir, "voice_" + System.currentTimeMillis() + ".wav")
-                        val aac = File(dir, "voice_" + System.currentTimeMillis() + ".m4a")
-                        try {
-                            synthesizeVoiceToWav(voiceText.trim(), language, wav)
-                            videoStage = "encoding narration audio"
-                            encodeWavToAac(wav, aac)
-                            videoStage = "combining narration with video"
-                            muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
-                        } finally { wav.delete(); aac.delete(); temp.delete() }
-                    } else {
-                        videoStage = "saving silent MP4 to Gallery"
-                        copyToGallery(temp, safeTitle)
-                    }
+                    // Video rendering is intentionally silent. Audio is a separate asset
+                    // that the user can import, sync and combine through editVideoAudio().
+                    videoStage = "saving silent MP4 to Gallery"
+                    val savedUri = copyToGallery(temp, safeTitle)
+                    temp.delete()
                     jsCallback("onVideoProgress", "100")
                     settings.edit().putString("last_video_uri", savedUri).apply()
-                jsCallback("onVideoReady", JSONObject.quote(savedUri))
+                    jsCallback("onVideoReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
-                    val detail = "$videoStage: ${e.message ?: e.javaClass.simpleName}"
-                    jsCallback("onVideoError", "\"${detail.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+                    val detail = "$videoStage: \${e.message ?: e.javaClass.simpleName}"
+                    jsCallback("onVideoError", JSONObject.quote(detail))
                 } finally {
                     videoBusy.set(false)
                 }
@@ -386,60 +478,113 @@ class MainActivity : Activity() {
         }
     }
 
-    // Encodes the selected aspect ratio while fitting the portrait-designed scene without stretching.
-    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String, quality: String) {
-        val recorder = MediaRecorder()
-        var surface: android.view.Surface? = null
+    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String, quality: String, cast: List<String>, visualScenes: List<VideoSceneVisual>) {
+        var encoder: MediaCodec? = null
+        var inputSurface: android.view.Surface? = null
         var engine: Story3DEngine? = null
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        var videoTrack = -1
+        var outputEos = false
+        val info = MediaCodec.BufferInfo()
         try {
-            recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            val base = if (quality.equals("1080p", true)) 1080 else 720
-            val videoSize = when (aspectRatio) {
-                "16:9" -> if (base == 1080) Pair(1920, 1080) else Pair(1280, 720)
-                "1:1" -> Pair(base, base)
-                else -> if (base == 1080) Pair(1080, 1920) else Pair(720, 1280)
+            val base = when {
+                quality.equals("1080p", true) -> 1080
+                quality.equals("480p", true) -> 480
+                else -> 720
             }
-            recorder.setVideoSize(videoSize.first, videoSize.second)
-            recorder.setVideoFrameRate(15)
-            recorder.setVideoEncodingBitRate(if (base == 1080) 8_000_000 else 4_000_000)
-            recorder.setOutputFile(file.absolutePath)
-            recorder.prepare()
-            surface = recorder.surface
-            recorder.start()
-            engine = Story3DEngine(surface, videoSize.first, videoSize.second)
+            val videoSize = when (aspectRatio) {
+                "16:9" -> when (base) { 1080 -> Pair(1920, 1080); 480 -> Pair(854, 480); else -> Pair(1280, 720) }
+                "1:1" -> Pair(base, base)
+                else -> when (base) { 1080 -> Pair(1080, 1920); 480 -> Pair(480, 854); else -> Pair(720, 1280) }
+            }
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, videoSize.first, videoSize.second).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, when (base) { 1080 -> 8_000_000; 480 -> 1_800_000; else -> 4_000_000 })
+                setInteger(MediaFormat.KEY_FRAME_RATE, 15)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = encoder.createInputSurface()
+            muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            encoder.start()
+            engine = Story3DEngine(inputSurface, videoSize.first, videoSize.second, cast)
             engine.start()
+
+            fun drainEncoder(endOfStream: Boolean) {
+                var idleAfterEos = 0
+                while (true) {
+                    val outputIndex = encoder!!.dequeueOutputBuffer(info, if (endOfStream) 10_000L else 0L)
+                    when {
+                        outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                            if (!endOfStream) return
+                            idleAfterEos++
+                            if (idleAfterEos >= 4) throw IllegalStateException("Video encoder timed out while finalizing the MP4.")
+                        }
+                        outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            if (muxerStarted) throw IllegalStateException("Video encoder changed output format more than once.")
+                            videoTrack = muxer!!.addTrack(encoder!!.outputFormat)
+                            muxer!!.start()
+                            muxerStarted = true
+                        }
+                        outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
+                        outputIndex >= 0 -> {
+                            val output = encoder!!.getOutputBuffer(outputIndex)
+                                ?: throw IllegalStateException("Video encoder returned an empty output buffer.")
+                            if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+                            if (info.size > 0) {
+                                if (!muxerStarted || videoTrack < 0) throw IllegalStateException("Video encoder produced frames before its output format was ready.")
+                                output.position(info.offset)
+                                output.limit(info.offset + info.size)
+                                muxer!!.writeSampleData(videoTrack, output, info)
+                            }
+                            val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            encoder!!.releaseOutputBuffer(outputIndex, false)
+                            if (eos) {
+                                outputEos = true
+                                return
+                            }
+                        }
+                    }
+                }
+            }
+
             val total = scenes.size + 1
-            val availableSeconds = (targetSeconds - 2).coerceAtLeast(scenes.size * 2)
-            val baseSceneSeconds = availableSeconds / scenes.size
-            val extraSceneSeconds = availableSeconds % scenes.size
+            val openingFrames = 30
+            val availableFrames = (targetSeconds - 2).coerceAtLeast(1) * 15
+            val baseSceneFrames = availableFrames / scenes.size
+            val extraSceneFrames = availableFrames % scenes.size
             val frameMs = 1000L / 15L
-            var elapsedSeconds = 0
+            var elapsedFrames = 0
+            var presentationFrame = 0
             for (index in 0 until total) {
-                val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
-                val frames = duration * 15
+                val frames = if (index == 0) openingFrames else baseSceneFrames + if (index - 1 < extraSceneFrames) 1 else 0
                 for (frame in 0 until frames) {
-                    engine.draw(frame + index * 10000, index, elapsedSeconds * 15 + frame)
+                    val sceneData = visualScenes.getOrNull(index - 1)
+                    val sceneText = if (index == 0) "SAFWAN KIDS opening" else sceneData?.description?.ifBlank { scenes.getOrNull(index - 1).orEmpty() } ?: scenes.getOrNull(index - 1).orEmpty()
+                    val visibleCharacters = if (index == 0) emptyList() else sceneData?.characters?.takeIf { it.isNotEmpty() } ?: cast
+                    engine!!.draw(presentationFrame, index, presentationFrame, sceneText, visibleCharacters)
+                    presentationFrame++
                     if (frame % 15 == 0) {
-                        val completed = elapsedSeconds + frame / 15
-                        val percent = (completed * 95 / targetSeconds.coerceAtLeast(1)).coerceIn(1, 95)
+                        val completedFrames = elapsedFrames + frame
+                        val percent = (completedFrames * 95 / (targetSeconds.coerceAtLeast(1) * 15)).coerceIn(1, 95)
                         jsCallback("onVideoProgress", "$percent")
                     }
+                    drainEncoder(false)
                     Thread.sleep(frameMs)
                 }
-                elapsedSeconds += duration
+                elapsedFrames += frames
             }
             jsCallback("onVideoProgress", "96")
-            engine.stop()
-            engine = null
-            // MediaRecorder finalizes the MP4 container here. Do not report success
-            // until stop() has completed and the file contains a readable video track.
-            try {
-                recorder.stop()
-            } catch (e: RuntimeException) {
-                throw IllegalStateException("MediaRecorder could not finalize the MP4: " + (e.message ?: "encoder stopped without a valid video") + ".", e)
-            }
+            encoder!!.signalEndOfInputStream()
+            try { engine!!.stop() } finally { engine = null }
+            val deadline = System.currentTimeMillis() + 40_000L
+            while (!outputEos && System.currentTimeMillis() < deadline) drainEncoder(true)
+            if (!outputEos) throw IllegalStateException("Video encoder did not signal end of stream.")
+            if (!muxerStarted || videoTrack < 0) throw IllegalStateException("Video encoder did not produce a valid video track.")
+            muxer!!.stop()
+            muxerStarted = false
             jsCallback("onVideoProgress", "97")
             if (!file.exists() || file.length() < 4096L) {
                 throw IllegalStateException("MP4 finalization produced an empty or incomplete file.")
@@ -450,10 +595,27 @@ class MainActivity : Activity() {
                 var hasVideoTrack = false
                 var durationUs = 0L
                 for (track in 0 until checkExtractor.trackCount) {
-                    val format = checkExtractor.getTrackFormat(track)
-                    if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    val trackFormat = checkExtractor.getTrackFormat(track)
+                    if (trackFormat.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
                         hasVideoTrack = true
-                        durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+                        durationUs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) trackFormat.getLong(MediaFormat.KEY_DURATION) else 0L
+                        if (durationUs <= 0L) {
+                            checkExtractor.selectTrack(track)
+                            var firstSampleUs = -1L
+                            var lastSampleUs = -1L
+                            while (true) {
+                                val sampleTimeUs = checkExtractor.sampleTime
+                                if (sampleTimeUs >= 0L) {
+                                    if (firstSampleUs < 0L) firstSampleUs = sampleTimeUs
+                                    lastSampleUs = sampleTimeUs
+                                }
+                                if (!checkExtractor.advance()) break
+                            }
+                            if (firstSampleUs >= 0L && lastSampleUs >= firstSampleUs) {
+                                val frameRate = if (trackFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) trackFormat.getInteger(MediaFormat.KEY_FRAME_RATE).coerceAtLeast(1) else 15
+                                durationUs = lastSampleUs - firstSampleUs + 1_000_000L / frameRate
+                            }
+                        }
                         break
                     }
                 }
@@ -466,135 +628,223 @@ class MainActivity : Activity() {
             jsCallback("onVideoProgress", "97")
         } finally {
             try { engine?.stop() } catch (_: Exception) {}
-            try { recorder.reset() } catch (_: Exception) {}
-            recorder.release()
-            surface?.release()
+            try { encoder?.stop() } catch (_: Exception) {}
+            try { encoder?.release() } catch (_: Exception) {}
+            try { inputSurface?.release() } catch (_: Exception) {}
+            try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
+            try { muxer?.release() } catch (_: Exception) {}
         }
-    }
-
-    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, activeSpeaker: String?) {
-        c.drawColor(Color.rgb(18, 22, 45))
-        val scale = min(c.width / 720f, c.height / 1280f)
-        c.save()
-        c.translate((c.width - 720f * scale) / 2f, (c.height - 1280f * scale) / 2f)
-        c.scale(scale, scale)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, 720f, 1280f, p)
-        p.shader = null
-        // Fully on-device animated scenery: no hosted video API or generation credits.
-        val scenery = Paint(Paint.ANTI_ALIAS_FLAG)
-        scenery.color = Color.rgb(255, 224, 142)
-        c.drawCircle(590f, 145f, 58f, scenery)
-        scenery.color = Color.rgb(115, 194, 151)
-        c.drawOval(-100f, 690f, 360f, 1010f, scenery)
-        scenery.color = Color.rgb(76, 163, 126)
-        c.drawOval(300f, 650f, 850f, 1030f, scenery)
-        scenery.color = Color.rgb(54, 137, 104)
-        c.drawRect(0f, 930f, 720f, 1280f, scenery)
-        // A different landmark for each story scene.
-        when (scene % 4) {
-            0 -> {
-                scenery.color = Color.rgb(105, 75, 54)
-                c.drawRect(95f, 590f, 125f, 970f, scenery)
-                scenery.color = Color.rgb(46, 142, 91)
-                c.drawCircle(110f, 565f, 105f, scenery)
-                c.drawCircle(175f, 620f, 75f, scenery)
-            }
-            1 -> {
-                scenery.color = Color.rgb(255, 202, 117)
-                c.drawRect(500f, 650f, 665f, 930f, scenery)
-                val roof = android.graphics.Path().apply { moveTo(475f, 655f); lineTo(582f, 535f); lineTo(690f, 655f); close() }
-                scenery.color = Color.rgb(188, 91, 92)
-                c.drawPath(roof, scenery)
-                scenery.color = Color.rgb(91, 63, 79)
-                c.drawRect(560f, 790f, 610f, 930f, scenery)
-            }
-            2 -> {
-                scenery.color = Color.rgb(80, 180, 220)
-                c.drawRect(0f, 880f, 720f, 1015f, scenery)
-                scenery.color = Color.rgb(188, 232, 241)
-                for (wave in 0..5) c.drawLine(40f + wave * 120f, 915f, 115f + wave * 120f, 915f, scenery)
-            }
-            else -> {
-                scenery.color = Color.rgb(242, 187, 114)
-                c.drawOval(465f, 790f, 690f, 975f, scenery)
-                scenery.color = Color.rgb(95, 157, 93)
-                c.drawCircle(575f, 740f, 75f, scenery)
-            }
-        }
-        scenery.color = Color.argb(45,255,255,255)
-        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, scenery)
-        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame, activeSpeaker == "Hania")
-        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3, activeSpeaker == "Ammar Khan")
-        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6, activeSpeaker == "Safwan")
-        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9, activeSpeaker == "Zaidan")
-        p.color = Color.WHITE
-        p.textAlign = Paint.Align.CENTER
-        p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-        p.textSize = 35f
-        c.drawText("SAFWAN KIDS", 360f, 545f, p)
-        p.color = Color.rgb(255,231,164)
-        p.textSize = 24f
-        c.drawText("Scene ${scene + 1} / ${total}", 360f, 595f, p)
-        p.color = Color.WHITE
-        p.textSize = 31f
-        p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        drawWrapped(c, text, 360f, 700f, 580f, 43f, p, 7)
-        p.color = Color.argb(210,255,255,255)
-        p.textSize = 19f
-        p.typeface = Typeface.DEFAULT
-        c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
-        c.restore()
-    }
-
-    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val bob = if (frame % 30 < 15) 0f else 7f
-        p.color = Color.rgb(255,220,185)
-        c.drawCircle(x, y - 55f + bob, 48f, p)
-        p.color = Color.rgb(65,42,35)
-        c.drawArc(x - 50f, y - 112f + bob, x + 50f, y - 35f + bob, 180f, 180f, true, p)
-        p.color = Color.WHITE
-        c.drawCircle(x - 16f, y - 60f + bob, 7f, p)
-        c.drawCircle(x + 16f, y - 60f + bob, 7f, p)
-        p.color = Color.rgb(35,35,45)
-        c.drawCircle(x - 16f, y - 60f + bob, 3f, p)
-        c.drawCircle(x + 16f, y - 60f + bob, 3f, p)
-        p.color = Color.rgb(105,45,48)
-        if (speaking && frame % 12 < 7) {
-            c.drawOval(x - 10f, y - 47f + bob, x + 10f, y - 25f + bob, p)
-            p.color = Color.rgb(245,125,139)
-            c.drawOval(x - 6f, y - 31f + bob, x + 6f, y - 26f + bob, p)
-        } else {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 4f
-            c.drawArc(x - 13f, y - 48f + bob, x + 13f, y - 29f + bob, 15f, 150f, false, p)
-            p.style = Paint.Style.FILL
-        }
-        p.color = shirt
-        c.drawRoundRect(x - 43f, y + bob, x + 43f, y + 125f + bob, 28f, 28f, p)
-        p.color = Color.rgb(255,220,185)
-        c.drawCircle(x - 48f, y + 38f + bob, 17f, p)
-        c.drawCircle(x + 48f, y + 38f + bob, 17f, p)
-    }
-
-    private fun drawWrapped(c: Canvas, value: String, centerX: Float, startY: Float, maxWidth: Float, lineHeight: Float, paint: Paint, maxLines: Int) {
-        val textPaint = TextPaint(paint)
-        val layout = StaticLayout.Builder.obtain(value, 0, value.length, textPaint, maxWidth.toInt())
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-            .setIncludePad(false)
-            .setLineSpacing(lineHeight * 0.08f, 1.0f)
-            .setMaxLines(maxLines)
-            .build()
-        c.save()
-        c.translate(centerX - maxWidth / 2f, startY - 28f)
-        layout.draw(c)
-        c.restore()
     }
 
     private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
+        // SAFWAN KIDS is configured for a no-billing workflow. Use the phone's
+        // installed TTS engine only; do not call Cloud Text-to-Speech implicitly.
+        try {
+            synthesizeLocalVoiceToWav(text, language, file)
+        } catch (localError: Exception) {
+            file.delete()
+            throw IllegalStateException(
+                "فون کی مقامی آواز تیار نہیں ہو سکی۔ فون کی Text-to-Speech settings میں منتخب زبان کا وائس ڈیٹا انسٹال کریں۔ تفصیل: ${localError.message ?: "Android TTS unavailable"}",
+                localError
+            )
+        }
+    }
+
+    private data class LocalWavPcm(val sampleRate: Int, val channels: Int, val bitsPerSample: Int, val pcm: ByteArray)
+
+    private data class LocalVoiceSegment(
+        val speaker: String,
+        val text: String,
+        val gender: String,
+        val age: String,
+        val style: String,
+        val emotion: String
+    )
+
+    private fun synthesizeLocalVoiceToWav(text: String, language: String, file: File) {
+        val localeCandidates = when (language) {
+            "ur" -> listOf(Locale.forLanguageTag("ur-IN"), Locale.forLanguageTag("ur-PK"), Locale("ur"))
+            "hi" -> listOf(Locale.forLanguageTag("hi-IN"), Locale("hi"))
+            else -> listOf(Locale.forLanguageTag("en-IN"), Locale("en"))
+        }
+        val segments = mutableListOf<LocalVoiceSegment>()
+        try {
+            val array = org.json.JSONArray(text)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val spoken = item.optString("text").trim()
+                if (spoken.isNotEmpty()) segments.add(
+                    LocalVoiceSegment(
+                        item.optString("speaker", "راوی"),
+                        spoken,
+                        item.optString("voiceGender", ""),
+                        item.optString("voiceAge", ""),
+                        item.optString("voiceStyle", ""),
+                        item.optString("emotion", "")
+                    )
+                )
+            }
+        } catch (_: Exception) { }
+        if (segments.isEmpty()) segments.add(LocalVoiceSegment("راوی", text.trim(), "female", "adult", "warm storyteller", "gentle"))
+        if (segments.all { it.text.isBlank() }) throw IllegalArgumentException("آواز کے لیے متن موجود نہیں۔")
+
+        val initialized = CountDownLatch(1)
+        val initStatus = AtomicInteger(Int.MIN_VALUE)
+        val engine = TextToSpeech(this@MainActivity, TextToSpeech.OnInitListener { status ->
+            initStatus.set(status)
+            initialized.countDown()
+        })
+        val wavParts = mutableListOf<LocalWavPcm>()
+        try {
+            if (!initialized.await(25, TimeUnit.SECONDS)) throw IllegalStateException("Android کا Text-to-Speech انجن شروع نہیں ہوا۔")
+            if (initStatus.get() != TextToSpeech.SUCCESS) throw IllegalStateException("فون میں Text-to-Speech انجن دستیاب نہیں۔")
+            val locale = localeCandidates.firstOrNull { engine.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }
+                ?: throw IllegalStateException("فون کے TTS انجن میں منتخب زبان کا وائس ڈیٹا موجود نہیں۔ فون کی Text-to-Speech settings میں اردو، ہندی یا انگریزی زبان انسٹال کریں۔")
+            val languageResult = engine.setLanguage(locale)
+            if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                throw IllegalStateException("فون کا TTS انجن " + locale.displayName + " زبان سپورٹ نہیں کرتا۔")
+            }
+
+            // Use distinct offline voices where the device actually provides them.
+            // Never silently switch to a network voice or a paid cloud provider.
+            val offlineVoices = try {
+                engine.voices.filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired }
+            } catch (_: Exception) { emptyList() }
+            val voiceBySpeaker = mutableMapOf<String, String>()
+            val usedVoiceNames = mutableSetOf<String>()
+            var partIndex = 0
+            for (segment in segments) {
+                val speaker = segment.speaker.ifBlank { "راوی" }
+                val lower = (segment.style + " " + segment.emotion + " " + segment.age).lowercase()
+                val male = segment.gender.equals("male", true) || segment.gender.equals("boy", true) ||
+                    listOf("male", "boy", "masculine", "deep voice").any { lower.contains(it) }
+                val female = segment.gender.equals("female", true) || segment.gender.equals("girl", true)
+                val chosenVoiceName = voiceBySpeaker.getOrPut(speaker) {
+                    val matching = offlineVoices.filter { voice ->
+                        val name = voice.name.lowercase()
+                        if (male) listOf("male", "man", "masculine", "boy").any { name.contains(it) }
+                        else if (female) listOf("female", "woman", "feminine", "girl").any { name.contains(it) }
+                        else false
+                    }
+                    val pool = matching.ifEmpty { offlineVoices }
+                    (pool.firstOrNull { it.name !in usedVoiceNames } ?: pool.firstOrNull())?.name.orEmpty()
+                }
+                if (chosenVoiceName.isNotBlank()) {
+                    val selected = offlineVoices.firstOrNull { it.name == chosenVoiceName }
+                    if (selected != null) {
+                        try {
+                            if (engine.setVoice(selected) == TextToSpeech.SUCCESS) usedVoiceNames.add(selected.name)
+                        } catch (_: Exception) { }
+                    }
+                }
+                val speechRate = when {
+                    listOf("excited", "energetic", "happy", "joyful", "playful").any { lower.contains(it) } -> 1.04f
+                    listOf("calm", "gentle", "sad", "soft", "tender", "soothing").any { lower.contains(it) } -> 0.91f
+                    else -> 0.97f
+                }
+                val pitch = when {
+                    listOf("child", "young", "cute", "playful").any { lower.contains(it) } -> 1.10f
+                    male -> 0.94f
+                    female -> 1.04f
+                    else -> 1.0f
+                }
+                engine.setSpeechRate(speechRate)
+                engine.setPitch(pitch)
+                for (chunk in splitTtsText(segment.text, 3000)) {
+                    val partFile = File(cacheDir, "safwan_local_tts_" + System.currentTimeMillis() + "_" + partIndex++ + ".wav")
+                    try {
+                        val completed = CountDownLatch(1)
+                        val failure = AtomicReference<String?>(null)
+                        val utteranceId = "safwan_local_" + partIndex
+                        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(id: String?) {}
+                            override fun onDone(id: String?) { if (id == utteranceId) completed.countDown() }
+                            override fun onError(id: String?) {
+                                if (id == utteranceId) {
+                                    failure.set("Android TTS آواز بنانے میں ناکام رہا۔")
+                                    completed.countDown()
+                                }
+                            }
+                            override fun onError(id: String?, errorCode: Int) {
+                                if (id == utteranceId) {
+                                    failure.set("Android TTS error code: " + errorCode)
+                                    completed.countDown()
+                                }
+                            }
+                        })
+                        val result = engine.synthesizeToFile(chunk, Bundle(), partFile, utteranceId)
+                        if (result != TextToSpeech.SUCCESS) throw IllegalStateException("فون کا TTS انجن آڈیو فائل نہیں بنا سکا۔")
+                        if (!completed.await(100, TimeUnit.SECONDS)) throw IllegalStateException("فون کی آواز تیار ہونے میں وقت ختم ہوگیا۔")
+                        failure.get()?.let { throw IllegalStateException(it) }
+                        if (!partFile.exists() || partFile.length() < 44L) throw IllegalStateException("فون کے TTS انجن نے خالی WAV فائل بنائی۔")
+                        wavParts.add(readLocalPcmWav(partFile))
+                    } finally {
+                        partFile.delete()
+                    }
+                }
+            }
+            val first = wavParts.firstOrNull() ?: throw IllegalStateException("مقامی آواز خالی ہے۔")
+            if (wavParts.any { it.sampleRate != first.sampleRate || it.channels != first.channels || it.bitsPerSample != 16 }) {
+                throw IllegalStateException("فون کے TTS انجن نے مختلف WAV آڈیو فارمیٹس بنائے؛ ایک ہی فارمیٹ درکار ہے۔")
+            }
+            file.outputStream().buffered().use { out ->
+                val pause = ByteArray((first.sampleRate * first.channels * 2) / 4)
+                val total = wavParts.sumOf { it.pcm.size.toLong() } + pause.size.toLong() * (wavParts.size - 1).coerceAtLeast(0)
+                if (total <= 0 || total > Int.MAX_VALUE - 44) throw IllegalStateException("مقامی آواز کا سائز درست نہیں۔")
+                out.write("RIFF".toByteArray(Charsets.US_ASCII)); writeLe32(out, 36 + total.toInt())
+                out.write("WAVEfmt ".toByteArray(Charsets.US_ASCII)); writeLe32(out, 16)
+                writeLe16(out, 1); writeLe16(out, first.channels); writeLe32(out, first.sampleRate)
+                writeLe32(out, first.sampleRate * first.channels * 2); writeLe16(out, first.channels * 2); writeLe16(out, 16)
+                out.write("data".toByteArray(Charsets.US_ASCII)); writeLe32(out, total.toInt())
+                wavParts.forEachIndexed { index, part ->
+                    out.write(part.pcm)
+                    if (index < wavParts.lastIndex) out.write(pause)
+                }
+            }
+        } finally {
+            engine.shutdown()
+        }
+    }
+
+    private fun readLocalPcmWav(file: File): LocalWavPcm {
+        val bytes = file.readBytes()
+        fun u16(i: Int) = (bytes[i].toInt() and 255) or ((bytes[i + 1].toInt() and 255) shl 8)
+        fun u32(i: Int) = (bytes[i].toInt() and 255) or ((bytes[i + 1].toInt() and 255) shl 8) or
+            ((bytes[i + 2].toInt() and 255) shl 16) or ((bytes[i + 3].toInt() and 255) shl 24)
+        if (bytes.size < 44 || String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(bytes, 8, 4, Charsets.US_ASCII) != "WAVE") {
+            throw IllegalStateException("Android TTS نے درست WAV فائل نہیں بنائی۔")
+        }
+        var offset = 12
+        var channels = 0
+        var sampleRate = 0
+        var bits = 0
+        var format = 0
+        var dataStart = -1
+        var dataSize = 0
+        while (offset + 8 <= bytes.size) {
+            val tag = String(bytes, offset, 4, Charsets.US_ASCII)
+            val size = u32(offset + 4)
+            if (size < 0 || offset + 8L + size > bytes.size) break
+            when (tag) {
+                "fmt " -> if (size >= 16) {
+                    format = u16(offset + 8)
+                    channels = u16(offset + 10)
+                    sampleRate = u32(offset + 12)
+                    bits = u16(offset + 22)
+                }
+                "data" -> { dataStart = offset + 8; dataSize = size; break }
+            }
+            offset += 8 + size + (size and 1)
+        }
+        if (format != 1 || channels !in 1..2 || sampleRate !in 8000..48000 || bits != 16 ||
+            dataStart < 0 || dataSize <= 0) {
+            throw IllegalStateException("فون کی آواز کا WAV فارمیٹ سپورٹ نہیں ہوتا؛ 16-bit PCM درکار ہے۔")
+        }
+        return LocalWavPcm(sampleRate, channels, bits, bytes.copyOfRange(dataStart, dataStart + dataSize))
+    }
+
+    private fun synthesizeCloudVoiceToWav(text: String, language: String, file: File) {
         val apiKey = settings.getString("gemini_api_key", "").orEmpty().trim()
         if (apiKey.isBlank()) throw IllegalStateException("AI voice کے لیے پہلے اپنی Gemini API key محفوظ کریں۔")
         val locale = when (language) { "hi" -> "hi-IN"; "ur" -> "ur-IN"; else -> "en-IN" }
@@ -798,11 +1048,13 @@ class MainActivity : Activity() {
             audioExtractor.setDataSource(this, audioUri, null)
             var videoTrack = -1
             var audioTrack = -1
-            var videoDurationUs = Long.MAX_VALUE
+            var videoDurationUs = 0L
+            var videoFormat: MediaFormat? = null
             for (i in 0 until videoExtractor.trackCount) {
                 val format = videoExtractor.getTrackFormat(i)
                 if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
                     videoTrack = i
+                    videoFormat = format
                     if (format.containsKey(MediaFormat.KEY_DURATION)) videoDurationUs = format.getLong(MediaFormat.KEY_DURATION)
                     break
                 }
@@ -819,6 +1071,24 @@ class MainActivity : Activity() {
             muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             videoExtractor.selectTrack(videoTrack)
             audioExtractor.selectTrack(audioTrack)
+            if (videoDurationUs <= 0L) {
+                var firstSampleUs = -1L
+                var lastSampleUs = -1L
+                while (true) {
+                    val sampleTimeUs = videoExtractor.sampleTime
+                    if (sampleTimeUs >= 0L) {
+                        if (firstSampleUs < 0L) firstSampleUs = sampleTimeUs
+                        lastSampleUs = sampleTimeUs
+                    }
+                    if (!videoExtractor.advance()) break
+                }
+                if (firstSampleUs >= 0L && lastSampleUs >= firstSampleUs) {
+                    val frameRate = if (videoFormat?.containsKey(MediaFormat.KEY_FRAME_RATE) == true) videoFormat!!.getInteger(MediaFormat.KEY_FRAME_RATE).coerceAtLeast(1) else 15
+                    videoDurationUs = lastSampleUs - firstSampleUs + 1_000_000L / frameRate
+                } else {
+                    videoDurationUs = Long.MAX_VALUE
+                }
+            }
             val outVideoTrack = muxer.addTrack(videoExtractor.getTrackFormat(videoTrack))
             val outAudioTrack = muxer.addTrack(audioExtractor.getTrackFormat(audioTrack))
             muxer.start()
@@ -840,7 +1110,7 @@ class MainActivity : Activity() {
                 }
             }
             copyTrack(videoExtractor, outVideoTrack, Long.MAX_VALUE)
-            copyTrack(audioExtractor, outAudioTrack, Long.MAX_VALUE)
+            copyTrack(audioExtractor, outAudioTrack, if (videoDurationUs == Long.MAX_VALUE) Long.MAX_VALUE else (videoDurationUs - 100_000L).coerceAtLeast(0L))
             muxer.stop()
             val uri = copyToGallery(output, "SAFWAN KIDS — Audio Edited")
             return uri
@@ -912,10 +1182,60 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("file:///android_asset/index.html")
     }
+    private fun importReferenceImage(uri: Uri) {
+        thread(name = "SafwanReferenceImage") {
+            try {
+                val raw = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 12 * 1024 * 1024) throw IllegalArgumentException("تصویر 12 MB سے بڑی ہے؛ چھوٹی تصویر منتخب کریں۔")
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: throw IllegalStateException("تصویر فائل نہیں کھل سکی۔")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalArgumentException("یہ درست تصویر فائل نہیں ہے۔")
+                var sample = 1
+                while (bounds.outWidth / sample > 768 || bounds.outHeight / sample > 768) sample *= 2
+                val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                    ?: throw IllegalStateException("تصویر کھولی نہیں جا سکی۔")
+                val scaled = if (bitmap.width > 768 || bitmap.height > 768) {
+                    val scale = min(768f / bitmap.width, 768f / bitmap.height)
+                    Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+                } else bitmap
+                val compressed = ByteArrayOutputStream()
+                var quality = 78
+                do {
+                    compressed.reset()
+                    scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, compressed)
+                    quality -= 8
+                } while (compressed.size() > 700 * 1024 && quality >= 54)
+                if (scaled !== bitmap) scaled.recycle()
+                bitmap.recycle()
+                if (compressed.size() > 700 * 1024) throw IllegalStateException("تصویر چھوٹی نہیں ہو سکی؛ دوسری تصویر منتخب کریں۔")
+                val dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(compressed.toByteArray(), Base64.NO_WRAP)
+                val payload = JSONObject().put("dataUrl", dataUrl).put("name", "reference-image.jpg")
+                jsCallback("onReferenceImageSelected", payload.toString())
+            } catch (e: Exception) {
+                jsCallback("onReferenceImageError", JSONObject.quote(e.message ?: "تصویر اپ لوڈ نہیں ہو سکی۔"))
+            }
+        }
+    }
+
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode == requestReferenceImage) {
+                jsCallback("onReferenceImageCancelled", "true")
+                return
+            }
             if (requestCode == requestExportBackup || requestCode == requestImportBackup) {
                 pendingBackupJson = null
                 jsCallback("onBackupCancelled", "true")
@@ -923,6 +1243,10 @@ class MainActivity : Activity() {
             return
         }
         val uri = data.data!!
+        if (requestCode == requestReferenceImage) {
+            importReferenceImage(uri)
+            return
+        }
         if (requestCode == requestEditAudio) {
             val video = pendingVideoForAudio
             pendingVideoForAudio = null

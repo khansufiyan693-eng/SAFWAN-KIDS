@@ -4,7 +4,15 @@ import android.content.Intent
 import android.media.MediaExtractor
 import android.net.Uri
 import android.os.SystemClock
-import android.test.InstrumentationTestCase
+import java.io.File
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 import android.webkit.WebView
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -12,15 +20,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class VideoExportInstrumentedTest : InstrumentationTestCase() {
+@RunWith(AndroidJUnit4::class)
+class VideoExportInstrumentedTest {
+    @Test
     fun testLongVideoRendersFinalizesAndAppearsInGallery() {
-        val context = instrumentation.targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val activity = instrumentation.startActivitySync(intent) as MainActivity
+        val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(intent) as MainActivity
         var savedUri: Uri? = null
-        var editedUri: Uri? = null
-        val wav = java.io.File(context.cacheDir, "ci_voice.wav")
-        val aac = java.io.File(context.cacheDir, "ci_voice.m4a")
         try {
             val field = MainActivity::class.java.getDeclaredField("web")
             field.isAccessible = true
@@ -37,21 +44,42 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                 Thread.sleep(250)
             }
             assertTrue("WebView did not finish loading the app.", ready)
+            assertEquals("Multimodal Gemini bridge is not exposed to the WebView.", "\"function\"",
+                evaluate(web, "typeof window.AndroidTTS.generateStoryWithImage"))
+            assertEquals("Story-aware video bridge is not exposed to the WebView.", "\"function\"",
+                evaluate(web, "typeof window.AndroidTTS.createStoryVideo"))
+            assertEquals("Separate audio editor bridge is not exposed to the WebView.", "\"function\"",
+                evaluate(web, "typeof window.AndroidTTS.editVideoAudio"))
 
-            val story = "A child walks into a sunny garden and waves.\n\nA friendly bird flies down and greets the child.\n\nThey help a small flower grow and smile together."
+            // Exercise the browser-side image selection callback and local project persistence.
+            val testImage = "data:image/jpeg;base64,AA=="
+            evaluate(web, "window.onReferenceImageSelected({dataUrl:'$testImage',name:'ci-image.jpg'}); 'ok'")
+            assertTrue("Reference image was not persisted in the WebView project storage.",
+                evaluate(web, "localStorage.getItem('sk_reference_image')").contains(testImage))
+            evaluate(web, "window.removeReferenceImage(); 'ok'")
+            assertEquals("Reference image removal did not clear project storage.", "null",
+                evaluate(web, "localStorage.getItem('sk_reference_image')"))
+
+            val story = "A child walks into a sunny garden and waves.\\n\\nA friendly bird flies down and greets the child."
+            val storyJson = """{"cast":[{"name":"Milo","role":"child"}],"scenes":[{"visual":"A sunny garden with trees and flowers","characters":["Milo"]},{"visual":"A friendly bird lands beside Milo","characters":["Milo","Bird"]}]}"""
+            val voiceJson = """[{"text":"Hello! Welcome to our happy garden story."}]"""
             val js = """
                 window.__ciVideoResult = 'RUNNING';
-                window.onVideoReady = function(uri) { window.__ciVideoResult = 'READY|' + uri; };
-                window.onVideoError = function(message) { window.__ciVideoResult = 'ERROR|' + message; };
-                window.AndroidTTS.createVideo(
+                window.alert = function() {};
+                const __appReady = window.onVideoReady;
+                const __appError = window.onVideoError;
+                window.onVideoReady = function(uri) { if (__appReady) __appReady(uri); window.__ciVideoResult = 'READY|' + uri; };
+                window.onVideoError = function(message) { if (__appError) __appError(message); window.__ciVideoResult = 'ERROR|' + message; };
+                window.AndroidTTS.createStoryVideo(
                     'SAFWAN CI MP4 test',
                     ${JSONObject.quote(story)},
-                    '',
+                    ${JSONObject.quote(voiceJson)},
                     5,
                     '9:16',
                     'CI Test',
-                    'ur',
-                    '720p'
+                    'en',
+                    '720p',
+                    ${JSONObject.quote(storyJson)}
                 );
             """.trimIndent()
             evaluate(web, js)
@@ -66,6 +94,8 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
             assertTrue("Video export did not finish within 180 seconds. Last state: $outcome", outcome.startsWith("READY|"))
             val uri = Uri.parse(outcome.removePrefix("READY|"))
             savedUri = uri
+            assertTrue("Add-audio action was not shown after the silent MP4 was saved.",
+                evaluate(web, "!!document.getElementById('editAudioAction')") == "true")
             assertEquals("content", uri.scheme)
             assertEquals("video/mp4", context.contentResolver.getType(uri))
 
@@ -80,77 +110,67 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                 extractor.setDataSource(context, uri, null)
                 var videoTrack = -1
                 var durationUs = 0L
+                var videoFormat: android.media.MediaFormat? = null
                 for (index in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(index)
                     if (format.getString("mime")?.startsWith("video/") == true) {
                         videoTrack = index
+                        videoFormat = format
                         durationUs = if (format.containsKey("duration")) format.getLong("duration") else 0L
                         break
                     }
                 }
                 assertTrue("Saved MP4 has no readable video track.", videoTrack >= 0)
-                assertTrue("Saved MP4 has no valid duration.", durationUs >= 4_000_000L)
                 extractor.selectTrack(videoTrack)
+                if (durationUs <= 0L) {
+                    var firstSampleUs = -1L
+                    var lastSampleUs = -1L
+                    while (true) {
+                        val sampleTimeUs = extractor.sampleTime
+                        if (sampleTimeUs >= 0L) {
+                            if (firstSampleUs < 0L) firstSampleUs = sampleTimeUs
+                            lastSampleUs = sampleTimeUs
+                        }
+                        if (!extractor.advance()) break
+                    }
+                    val frameRate = if (videoFormat?.containsKey("frame-rate") == true) videoFormat.getInteger("frame-rate").coerceAtLeast(1) else 15
+                    if (firstSampleUs >= 0L && lastSampleUs >= firstSampleUs) durationUs = lastSampleUs - firstSampleUs + 1_000_000L / frameRate
+                }
+                assertTrue("Saved MP4 has no valid duration.", durationUs >= 4_000_000L)
+                extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 val sample = ByteBuffer.allocate(1024 * 1024)
                 assertTrue("Saved MP4 contains no readable video samples.", extractor.readSampleData(sample, 0) > 0)
             } finally {
                 extractor.release()
             }
 
-            createTestWav(wav)
-            val encode = MainActivity::class.java.getDeclaredMethod("encodeWavToAac", java.io.File::class.java, java.io.File::class.java)
-            encode.isAccessible = true
-            encode.invoke(activity, wav, aac)
-            assertTrue("AAC encoder did not create audio.", aac.exists() && aac.length() > 1024L)
-
-            val mux = MainActivity::class.java.getDeclaredMethod("muxAudioIntoVideo", Uri::class.java, Uri::class.java)
-            mux.isAccessible = true
-            editedUri = Uri.parse(mux.invoke(activity, uri, Uri.fromFile(aac)) as String)
-            assertEquals("video/mp4", context.contentResolver.getType(editedUri!!))
-            val combined = MediaExtractor()
+            val finalMedia = MediaExtractor()
             try {
-                combined.setDataSource(context, editedUri, null)
+                finalMedia.setDataSource(context, uri, null)
                 var hasVideo = false
                 var hasAudio = false
-                var videoDuration = 0L
-                var audioDuration = 0L
-                for (index in 0 until combined.trackCount) {
-                    val format = combined.getTrackFormat(index)
+                for (index in 0 until finalMedia.trackCount) {
+                    val format = finalMedia.getTrackFormat(index)
                     val mime = format.getString("mime").orEmpty()
-                    if (mime.startsWith("video/")) { hasVideo = true; videoDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L }
-                    if (mime.startsWith("audio/")) { hasAudio = true; audioDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L }
+                    if (mime.startsWith("video/")) hasVideo = true
+                    if (mime.startsWith("audio/")) hasAudio = true
                 }
-                assertTrue("Final MP4 lost its video track during muxing.", hasVideo)
-                assertTrue("Final MP4 does not contain the narration audio track.", hasAudio)
-                assertTrue("Narration was truncated to the shorter video track.", audioDuration > videoDuration)
+                assertTrue("Final story MP4 lost its video track.", hasVideo)
+                assertFalse("Video render must stay silent; add the separately generated soundtrack in the audio editor.", hasAudio)
             } finally {
-                combined.release()
+                finalMedia.release()
             }
         } finally {
-            editedUri?.let { context.contentResolver.delete(it, null, null) }
             savedUri?.let { context.contentResolver.delete(it, null, null) }
-            wav.delete()
-            aac.delete()
-            instrumentation.runOnMainSync { activity.finish() }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
         }
     }
 
-    private fun createTestWav(file: java.io.File) {
-        val pcm = ByteArray(24000 * 2 * 10)
-        file.outputStream().use { out ->
-            fun le16(value: Int) { out.write(value and 255); out.write((value shr 8) and 255) }
-            fun le32(value: Int) { out.write(value and 255); out.write((value shr 8) and 255); out.write((value shr 16) and 255); out.write((value shr 24) and 255) }
-            out.write("RIFF".toByteArray(Charsets.US_ASCII)); le32(36 + pcm.size)
-            out.write("WAVEfmt ".toByteArray(Charsets.US_ASCII)); le32(16)
-            le16(1); le16(1); le32(24000); le32(48000); le16(2); le16(16)
-            out.write("data".toByteArray(Charsets.US_ASCII)); le32(pcm.size); out.write(pcm)
-        }
-    }
 
     private fun evaluate(web: WebView, javascript: String): String {
         val value = AtomicReference<String>()
         val latch = CountDownLatch(1)
-        instrumentation.runOnMainSync {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
             web.evaluateJavascript(javascript) {
                 value.set(it ?: "null")
                 latch.countDown()
