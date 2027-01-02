@@ -1,6 +1,7 @@
 package com.safwankids.studio
 
 import android.app.Activity
+import android.widget.Toast
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
