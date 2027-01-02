@@ -488,15 +488,19 @@ class MainActivity : Activity() {
         var outputEos = false
         val info = MediaCodec.BufferInfo()
         try {
-            val base = if (quality.equals("1080p", true)) 1080 else 720
+            val base = when {
+                quality.equals("1080p", true) -> 1080
+                quality.equals("480p", true) -> 480
+                else -> 720
+            }
             val videoSize = when (aspectRatio) {
-                "16:9" -> if (base == 1080) Pair(1920, 1080) else Pair(1280, 720)
+                "16:9" -> when (base) { 1080 -> Pair(1920, 1080); 480 -> Pair(854, 480); else -> Pair(1280, 720) }
                 "1:1" -> Pair(base, base)
-                else -> if (base == 1080) Pair(1080, 1920) else Pair(720, 1280)
+                else -> when (base) { 1080 -> Pair(1080, 1920); 480 -> Pair(480, 854); else -> Pair(720, 1280) }
             }
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, videoSize.first, videoSize.second).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, if (base == 1080) 8_000_000 else 4_000_000)
+                setInteger(MediaFormat.KEY_BIT_RATE, when (base) { 1080 -> 8_000_000; 480 -> 1_800_000; else -> 4_000_000 })
                 setInteger(MediaFormat.KEY_FRAME_RATE, 15)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
