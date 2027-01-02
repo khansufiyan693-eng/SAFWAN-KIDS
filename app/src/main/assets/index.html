@@ -270,7 +270,7 @@ function createStoryVideo(){
 window.onVideoProgress=function(p){const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
 window.onVideoReady=function(uri){
  window.lastCreatedVideoUri=uri;
- if(window.currentStory){const item={...window.currentStory,videoUri:uri,createdAt:new Date().toISOString(),id:window.currentStory.id||('video_'+Date.now())};saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}
+ if(window.currentStory){if(!window.currentStory.id)window.currentStory.id='video_'+Date.now();window.currentStory.videoUri=uri;const item={...window.currentStory,videoUri:uri,createdAt:new Date().toISOString()};const existingIndex=saved.findIndex(s=>s.id===item.id);if(existingIndex>=0)saved[existingIndex]=item;else saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}
  const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='خاموش MP4 گیلری میں محفوظ ہوگئی ✓';
  const old=$('editAudioAction');if(old)old.remove();
  const action=document.createElement('button');action.id='editAudioAction';action.className='btn alt';action.textContent='اصل Suno آڈیو شامل کریں';
