@@ -7,13 +7,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.media.MediaCodecInfo
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
-import java.util.Locale
 import android.view.ViewGroup
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -53,8 +47,6 @@ import kotlin.math.min
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
     private val videoBusy = AtomicBoolean(false)
     private var pendingBackupJson: String? = null
     private val settings by lazy { getSharedPreferences("safwan_settings", MODE_PRIVATE) }
@@ -287,7 +279,7 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface
-        fun stop() { runOnUiThread { tts?.stop(); speechPlayer?.release(); speechPlayer = null } }
+        fun stop() { runOnUiThread { speechPlayer?.release(); speechPlayer = null } }
         @JavascriptInterface
         fun copy(text: String) {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -861,7 +853,6 @@ class MainActivity : Activity() {
         }
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(voiceBridge, "AndroidTTS")
-        tts = TextToSpeech(this) { status -> ttsReady = status == TextToSpeech.SUCCESS }
         setContentView(web)
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("file:///android_asset/index.html")
@@ -916,7 +907,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { tts?.stop(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { try { speechPlayer?.release() } catch (_: Exception) {}; speechPlayer = null; super.onDestroy() }
     override fun onSaveInstanceState(outState: Bundle) { web.saveState(outState); super.onSaveInstanceState(outState) }
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
