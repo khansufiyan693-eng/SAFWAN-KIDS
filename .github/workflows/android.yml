@@ -51,7 +51,7 @@ jobs:
           disable-spellchecker: true
           disable-animations: true
           script: |
-            set -o pipefail
+            set -e
             adb logcat -c
             trap 'adb logcat -d > "$RUNNER_TEMP/safwan-logcat.txt" || true' EXIT
             adb devices -l
