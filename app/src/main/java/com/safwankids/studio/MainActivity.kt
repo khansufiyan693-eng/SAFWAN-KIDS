@@ -271,7 +271,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun generateStory(prompt: String) { requestGemini(prompt) }
         @JavascriptInterface
-        fun generateStory(prompt: String, imageDataUrl: String) { requestGemini(prompt, imageDataUrl) }
+        fun generateStoryWithImage(prompt: String, imageDataUrl: String) { requestGemini(prompt, imageDataUrl) }
         @JavascriptInterface
         fun pickReferenceImage() {
             runOnUiThread {
