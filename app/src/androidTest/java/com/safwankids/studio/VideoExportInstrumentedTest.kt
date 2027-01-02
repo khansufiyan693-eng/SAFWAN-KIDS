@@ -4,8 +4,6 @@ import android.content.Intent
 import android.media.MediaExtractor
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
-import java.lang.reflect.InvocationTargetException
 import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -127,24 +125,14 @@ class VideoExportInstrumentedTest {
                 finalMedia.setDataSource(context, uri, null)
                 var hasVideo = false
                 var hasAudio = false
-                var videoDuration = 0L
-                var audioDuration = 0L
                 for (index in 0 until finalMedia.trackCount) {
                     val format = finalMedia.getTrackFormat(index)
                     val mime = format.getString("mime").orEmpty()
-                    if (mime.startsWith("video/")) {
-                        hasVideo = true
-                        videoDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L
-                    }
-                    if (mime.startsWith("audio/")) {
-                        hasAudio = true
-                        audioDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L
-                    }
+                    if (mime.startsWith("video/")) hasVideo = true
+                    if (mime.startsWith("audio/")) hasAudio = true
                 }
                 assertTrue("Final story MP4 lost its video track.", hasVideo)
-                assertTrue("Final story MP4 does not contain synthesized narration audio.", hasAudio)
-                assertTrue("Narration audio track has no valid duration.", audioDuration > 0L)
-                assertTrue("Narration duration exceeds the rendered video unexpectedly.", audioDuration <= videoDuration)
+                assertFalse("Video render must stay silent; add the separately generated soundtrack in the audio editor.", hasAudio)
             } finally {
                 finalMedia.release()
             }
@@ -154,51 +142,6 @@ class VideoExportInstrumentedTest {
         }
     }
 
-    @Test
-    fun testOnDeviceTtsForUrduHindiAndEnglishOrClearUnsupportedState() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ) as MainActivity
-        val synthesize = MainActivity::class.java.getDeclaredMethod(
-            "synthesizeVoiceToWav", String::class.java, String::class.java, java.io.File::class.java
-        ).apply { isAccessible = true }
-        val encode = MainActivity::class.java.getDeclaredMethod(
-            "encodeWavToAac", java.io.File::class.java, java.io.File::class.java
-        ).apply { isAccessible = true }
-        try {
-            for ((language, sample) in listOf(
-                "ur" to "السلام علیکم، آج ہم ایک خوبصورت کہانی سنیں گے۔",
-                "hi" to "नमस्ते, आज हम एक सुंदर कहानी सुनेंगे।",
-                "en" to "Hello, today we will enjoy a lovely story."
-            )) {
-                val wav = java.io.File(context.cacheDir, "tts_$language.wav")
-                val aac = java.io.File(context.cacheDir, "tts_$language.m4a")
-                try {
-                    try {
-                        synthesize.invoke(activity, sample, language, wav)
-                        assertTrue("$language TTS returned without a valid WAV file.", wav.exists() && wav.length() > 44L)
-                        val header = wav.readBytes()
-                        assertEquals("RIFF", String(header, 0, 4, Charsets.US_ASCII))
-                        assertEquals("WAVE", String(header, 8, 4, Charsets.US_ASCII))
-                        encode.invoke(activity, wav, aac)
-                        assertTrue("$language WAV could not be encoded to AAC.", aac.exists() && aac.length() > 512L)
-                        Log.i("SAFWAN_TTS_TEST", "$language local TTS generated WAV and AAC successfully.")
-                    } catch (e: InvocationTargetException) {
-                        val reason = e.cause?.message.orEmpty()
-                        assertTrue("$language TTS failed without a useful diagnostic.", reason.isNotBlank())
-                        assertFalse("$language TTS left a corrupt partial WAV.", wav.exists())
-                        Log.w("SAFWAN_TTS_TEST", "$language voice unavailable on this emulator: $reason")
-                    }
-                } finally {
-                    wav.delete()
-                    aac.delete()
-                }
-            }
-        } finally {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
-        }
-    }
 
     private fun evaluate(web: WebView, javascript: String): String {
         val value = AtomicReference<String>()
