@@ -112,13 +112,17 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                 combined.setDataSource(context, editedUri, null)
                 var hasVideo = false
                 var hasAudio = false
+                var videoDuration = 0L
+                var audioDuration = 0L
                 for (index in 0 until combined.trackCount) {
-                    val mime = combined.getTrackFormat(index).getString("mime").orEmpty()
-                    if (mime.startsWith("video/")) hasVideo = true
-                    if (mime.startsWith("audio/")) hasAudio = true
+                    val format = combined.getTrackFormat(index)
+                    val mime = format.getString("mime").orEmpty()
+                    if (mime.startsWith("video/")) { hasVideo = true; videoDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L }
+                    if (mime.startsWith("audio/")) { hasAudio = true; audioDuration = if (format.containsKey("duration")) format.getLong("duration") else 0L }
                 }
                 assertTrue("Final MP4 lost its video track during muxing.", hasVideo)
                 assertTrue("Final MP4 does not contain the narration audio track.", hasAudio)
+                assertTrue("Narration was truncated to the shorter video track.", audioDuration > videoDuration)
             } finally {
                 combined.release()
             }
@@ -132,7 +136,7 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
     }
 
     private fun createTestWav(file: java.io.File) {
-        val pcm = ByteArray(24000 * 2 * 2)
+        val pcm = ByteArray(24000 * 2 * 10)
         file.outputStream().use { out ->
             fun le16(value: Int) { out.write(value and 255); out.write((value shr 8) and 255) }
             fun le32(value: Int) { out.write(value and 255); out.write((value shr 8) and 255); out.write((value shr 16) and 255); out.write((value shr 24) and 255) }
