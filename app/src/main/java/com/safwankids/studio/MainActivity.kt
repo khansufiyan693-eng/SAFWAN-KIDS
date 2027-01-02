@@ -597,45 +597,64 @@ class MainActivity : Activity() {
         val apiKey = settings.getString("gemini_api_key", "").orEmpty().trim()
         if (apiKey.isBlank()) throw IllegalStateException("AI voice کے لیے پہلے اپنی Gemini API key محفوظ کریں۔")
         val locale = when (language) { "hi" -> "hi-IN"; "ur" -> "ur-IN"; else -> "en-IN" }
-        val voice = when (language) {
-            "hi" -> "hi-IN-Chirp3-HD-Aoede"
-            "ur" -> "ur-IN-Chirp3-HD-Aoede"
-            else -> "en-IN-Chirp3-HD-Aoede"
-        }
-        val chunks = splitTtsText(text, 4300)
-        if (chunks.isEmpty()) throw IllegalStateException("آواز کے لیے متن موجود نہیں۔")
+        val segments = mutableListOf<Triple<String, String, String>>()
+        try {
+            val array = org.json.JSONArray(text)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val spoken = item.optString("text").trim()
+                if (spoken.isNotEmpty()) segments.add(Triple(item.optString("speaker", "راوی"), spoken, item.optString("voiceStyle", "") + " " + item.optString("emotion", "")))
+            }
+        } catch (_: Exception) { }
+        if (segments.isEmpty()) segments.add(Triple("راوی", text.trim(), "warm friendly storyteller"))
+        val speakerIndices = linkedMapOf<String, Int>()
         val pcm = java.io.ByteArrayOutputStream()
-        for ((index, chunk) in chunks.withIndex()) {
-            var connection: HttpURLConnection? = null
-            try {
-                val endpoint = URL("https://texttospeech.googleapis.com/v1/text:synthesize?key=" + Uri.encode(apiKey))
-                connection = (endpoint.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 30000
-                    readTimeout = 120000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                }
-                val request = JSONObject()
-                    .put("input", JSONObject().put("ssml", "<speak><prosody rate=\"95%\" pitch=\"+1st\">" + xmlEscape(chunk) + "</prosody></speak>"))
-                    .put("voice", JSONObject().put("languageCode", locale).put("name", voice))
-                    .put("audioConfig", JSONObject().put("audioEncoding", "LINEAR16").put("sampleRateHertz", 24000).put("speakingRate", 0.96))
-                connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) {
-                    val message = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
-                    throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Google Cloud Text-to-Speech API error (HTTP $code). API enable اور billing/key restrictions چیک کریں۔")
-                }
-                val encoded = JSONObject(raw).optString("audioContent")
-                if (encoded.isBlank()) throw IllegalStateException("AI voice provider نے خالی آڈیو واپس کی۔")
-                val wav = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
-                val dataStart = wavDataOffset(wav)
-                val dataLength = wavDataLength(wav, dataStart)
-                if (dataLength <= 0) throw IllegalStateException("AI voice WAV track خالی ہے۔")
-                pcm.write(wav, dataStart, dataLength)
-            } finally { connection?.disconnect() }
+        for ((speaker, segmentText, style) in segments) {
+            val lower = style.lowercase()
+            val speakerIndex = speakerIndices.getOrPut(speaker) { speakerIndices.size }
+            val male = lower.contains("male") || lower.contains("boy") || lower.contains("masculine") || lower.contains("deep voice") || lower.contains("man voice")
+            val narrator = speaker == "راوی" || speaker.equals("Narrator", true)
+            val femaleVoices = listOf("Aoede", "Callirrhoe", "Leda", "Kore", "Sulafat", "Autonoe")
+            val maleVoices = listOf("Achird", "Charon", "Orus", "Fenrir", "Iapetus", "Puck")
+            val voiceId = if (narrator) "Aoede" else if (male) maleVoices[speakerIndex % maleVoices.size] else femaleVoices[speakerIndex % femaleVoices.size]
+            val voiceName = "$locale-Chirp3-HD-$voiceId"
+            val rate = if (lower.contains("calm") || lower.contains("gentle")) "92%" else if (lower.contains("excited") || lower.contains("energetic")) "102%" else "96%"
+            val pitch = if (male) "+0st" else "+2st"
+            val chunks = splitTtsText(segmentText, 4300)
+            for (chunk in chunks) {
+                var connection: HttpURLConnection? = null
+                try {
+                    val endpoint = URL("https://texttospeech.googleapis.com/v1/text:synthesize?key=" + Uri.encode(apiKey))
+                    connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 30000
+                        readTimeout = 120000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                    val ssml = "<speak><prosody rate=\"$rate\" pitch=\"$pitch\">" + xmlEscape(chunk) + "</prosody></speak>"
+                    val request = JSONObject()
+                        .put("input", JSONObject().put("ssml", ssml))
+                        .put("voice", JSONObject().put("languageCode", locale).put("name", voiceName))
+                        .put("audioConfig", JSONObject().put("audioEncoding", "LINEAR16").put("sampleRateHertz", 24000).put("speakingRate", 0.96))
+                    connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+                    val code = connection.responseCode
+                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                    val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) {
+                        val message = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                        throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Google Cloud Text-to-Speech API error (HTTP $code). API enable اور billing/key restrictions چیک کریں۔")
+                    }
+                    val encoded = JSONObject(raw).optString("audioContent")
+                    if (encoded.isBlank()) throw IllegalStateException("AI voice provider نے خالی آڈیو واپس کی۔")
+                    val wav = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                    val dataStart = wavDataOffset(wav)
+                    val dataLength = wavDataLength(wav, dataStart)
+                    if (dataLength <= 0) throw IllegalStateException("AI voice WAV track خالی ہے۔")
+                    pcm.write(wav, dataStart, dataLength)
+                } finally { connection?.disconnect() }
+            }
+            pcm.write(ByteArray(2400))
         }
         val samples = pcm.toByteArray()
         if (samples.size < 4800) throw IllegalStateException("AI narration audio بہت مختصر یا خالی ہے۔")
