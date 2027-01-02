@@ -6,11 +6,14 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import java.lang.reflect.InvocationTargetException
-import android.test.InstrumentationTestCase
-import junit.framework.Assert.assertEquals
-import junit.framework.Assert.assertFalse
-import junit.framework.Assert.assertNotNull
-import junit.framework.Assert.assertTrue
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 import android.webkit.WebView
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -18,9 +21,11 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class VideoExportInstrumentedTest : InstrumentationTestCase() {
+@RunWith(AndroidJUnit4::class)
+class VideoExportInstrumentedTest {
+    @Test
     fun testLongVideoRendersFinalizesAndAppearsInGallery() {
-        val context = getInstrumentation().targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = getInstrumentation().startActivitySync(intent) as MainActivity
         var savedUri: Uri? = null
@@ -152,6 +157,7 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
         }
     }
 
+    @Test
     fun testOnDeviceTtsForUrduHindiAndEnglishOrClearUnsupportedState() {
         val context = getInstrumentation().targetContext
         val activity = getInstrumentation().startActivitySync(
