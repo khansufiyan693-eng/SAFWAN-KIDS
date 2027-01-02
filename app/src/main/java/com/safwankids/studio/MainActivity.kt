@@ -805,7 +805,7 @@ class MainActivity : Activity() {
                 }
             }
             copyTrack(videoExtractor, outVideoTrack, Long.MAX_VALUE)
-            copyTrack(audioExtractor, outAudioTrack, videoDurationUs)
+            copyTrack(audioExtractor, outAudioTrack, Long.MAX_VALUE)
             muxer.stop()
             val uri = copyToGallery(output, "SAFWAN KIDS — Audio Edited")
             return uri
