@@ -648,10 +648,10 @@ class MainActivity : Activity() {
     private data class LocalWavPcm(val sampleRate: Int, val channels: Int, val bitsPerSample: Int, val pcm: ByteArray)
 
     private fun synthesizeLocalVoiceToWav(text: String, language: String, file: File) {
-        val locale = when (language) {
-            "ur" -> Locale.forLanguageTag("ur-IN")
-            "hi" -> Locale.forLanguageTag("hi-IN")
-            else -> Locale.forLanguageTag("en-IN")
+        val localeCandidates = when (language) {
+            "ur" -> listOf(Locale.forLanguageTag("ur-IN"), Locale.forLanguageTag("ur-PK"), Locale("ur"))
+            "hi" -> listOf(Locale.forLanguageTag("hi-IN"), Locale("hi"))
+            else -> listOf(Locale.forLanguageTag("en-IN"), Locale("en"))
         }
         val segments = mutableListOf<String>()
         try {
@@ -674,10 +674,8 @@ class MainActivity : Activity() {
         try {
             if (!initialized.await(25, TimeUnit.SECONDS)) throw IllegalStateException("Android کا Text-to-Speech انجن شروع نہیں ہوا۔")
             if (initStatus.get() != TextToSpeech.SUCCESS) throw IllegalStateException("فون میں Text-to-Speech انجن دستیاب نہیں۔")
-            val availability = engine.isLanguageAvailable(locale)
-            if (availability < TextToSpeech.LANG_AVAILABLE) {
-                throw IllegalStateException("فون کے TTS انجن میں ${locale.displayName} زبان کا وائس ڈیٹا موجود نہیں۔ فون کی Text-to-Speech settings میں زبان انسٹال کریں۔")
-            }
+            val locale = localeCandidates.firstOrNull { engine.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }
+                ?: throw IllegalStateException("فون کے TTS انجن میں منتخب زبان کا وائس ڈیٹا موجود نہیں۔ فون کی Text-to-Speech settings میں اردو، ہندی یا انگریزی زبان انسٹال کریں۔")
             val languageResult = engine.setLanguage(locale)
             if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                 throw IllegalStateException("فون کا TTS انجن ${locale.displayName} زبان سپورٹ نہیں کرتا۔")
