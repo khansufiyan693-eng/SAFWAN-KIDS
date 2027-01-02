@@ -18,6 +18,9 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         var savedUri: Uri? = null
+        var editedUri: Uri? = null
+        val wav = java.io.File(context.cacheDir, "ci_voice.wav")
+        val aac = java.io.File(context.cacheDir, "ci_voice.m4a")
         try {
             val field = MainActivity::class.java.getDeclaredField("web")
             field.isAccessible = true
@@ -93,9 +96,50 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
             } finally {
                 extractor.release()
             }
+
+            createTestWav(wav)
+            val encode = MainActivity::class.java.getDeclaredMethod("encodeWavToAac", java.io.File::class.java, java.io.File::class.java)
+            encode.isAccessible = true
+            encode.invoke(activity, wav, aac)
+            assertTrue("AAC encoder did not create audio.", aac.exists() && aac.length() > 1024L)
+
+            val mux = MainActivity::class.java.getDeclaredMethod("muxAudioIntoVideo", Uri::class.java, Uri::class.java)
+            mux.isAccessible = true
+            editedUri = Uri.parse(mux.invoke(activity, uri, Uri.fromFile(aac)) as String)
+            assertEquals("video/mp4", context.contentResolver.getType(editedUri!!))
+            val combined = MediaExtractor()
+            try {
+                combined.setDataSource(context, editedUri, null)
+                var hasVideo = false
+                var hasAudio = false
+                for (index in 0 until combined.trackCount) {
+                    val mime = combined.getTrackFormat(index).getString("mime").orEmpty()
+                    if (mime.startsWith("video/")) hasVideo = true
+                    if (mime.startsWith("audio/")) hasAudio = true
+                }
+                assertTrue("Final MP4 lost its video track during muxing.", hasVideo)
+                assertTrue("Final MP4 does not contain the narration audio track.", hasAudio)
+            } finally {
+                combined.release()
+            }
         } finally {
+            editedUri?.let { context.contentResolver.delete(it, null, null) }
             savedUri?.let { context.contentResolver.delete(it, null, null) }
+            wav.delete()
+            aac.delete()
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    private fun createTestWav(file: java.io.File) {
+        val pcm = ByteArray(24000 * 2 * 2)
+        file.outputStream().use { out ->
+            fun le16(value: Int) { out.write(value and 255); out.write((value shr 8) and 255) }
+            fun le32(value: Int) { out.write(value and 255); out.write((value shr 8) and 255); out.write((value shr 16) and 255); out.write((value shr 24) and 255) }
+            out.write("RIFF".toByteArray(Charsets.US_ASCII)); le32(36 + pcm.size)
+            out.write("WAVEfmt ".toByteArray(Charsets.US_ASCII)); le32(16)
+            le16(1); le16(1); le32(24000); le32(48000); le16(2); le16(16)
+            out.write("data".toByteArray(Charsets.US_ASCII)); le32(pcm.size); out.write(pcm)
         }
     }
 
