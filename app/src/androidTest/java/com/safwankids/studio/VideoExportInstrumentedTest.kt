@@ -110,17 +110,34 @@ class VideoExportInstrumentedTest {
                 extractor.setDataSource(context, uri, null)
                 var videoTrack = -1
                 var durationUs = 0L
+                var videoFormat: android.media.MediaFormat? = null
                 for (index in 0 until extractor.trackCount) {
                     val format = extractor.getTrackFormat(index)
                     if (format.getString("mime")?.startsWith("video/") == true) {
                         videoTrack = index
+                        videoFormat = format
                         durationUs = if (format.containsKey("duration")) format.getLong("duration") else 0L
                         break
                     }
                 }
                 assertTrue("Saved MP4 has no readable video track.", videoTrack >= 0)
-                assertTrue("Saved MP4 has no valid duration.", durationUs >= 4_000_000L)
                 extractor.selectTrack(videoTrack)
+                if (durationUs <= 0L) {
+                    var firstSampleUs = -1L
+                    var lastSampleUs = -1L
+                    while (true) {
+                        val sampleTimeUs = extractor.sampleTime
+                        if (sampleTimeUs >= 0L) {
+                            if (firstSampleUs < 0L) firstSampleUs = sampleTimeUs
+                            lastSampleUs = sampleTimeUs
+                        }
+                        if (!extractor.advance()) break
+                    }
+                    val frameRate = if (videoFormat?.containsKey("frame-rate") == true) videoFormat.getInteger("frame-rate").coerceAtLeast(1) else 15
+                    if (firstSampleUs >= 0L && lastSampleUs >= firstSampleUs) durationUs = lastSampleUs - firstSampleUs + 1_000_000L / frameRate
+                }
+                assertTrue("Saved MP4 has no valid duration.", durationUs >= 4_000_000L)
+                extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 val sample = ByteBuffer.allocate(1024 * 1024)
                 assertTrue("Saved MP4 contains no readable video samples.", extractor.readSampleData(sample, 0) > 0)
             } finally {
