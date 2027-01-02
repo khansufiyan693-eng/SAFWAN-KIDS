@@ -425,61 +425,105 @@ class MainActivity : Activity() {
 
     // Encodes the selected aspect ratio while fitting the portrait-designed scene without stretching.
     private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String, quality: String) {
-        val recorder = MediaRecorder()
-        var surface: android.view.Surface? = null
+        var encoder: MediaCodec? = null
+        var inputSurface: android.view.Surface? = null
         var engine: Story3DEngine? = null
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        var videoTrack = -1
+        var outputEos = false
+        val info = MediaCodec.BufferInfo()
         try {
-            recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             val base = if (quality.equals("1080p", true)) 1080 else 720
             val videoSize = when (aspectRatio) {
                 "16:9" -> if (base == 1080) Pair(1920, 1080) else Pair(1280, 720)
                 "1:1" -> Pair(base, base)
                 else -> if (base == 1080) Pair(1080, 1920) else Pair(720, 1280)
             }
-            recorder.setVideoSize(videoSize.first, videoSize.second)
-            recorder.setVideoFrameRate(15)
-            recorder.setVideoEncodingBitRate(if (base == 1080) 8_000_000 else 4_000_000)
-            recorder.setOutputFile(file.absolutePath)
-            recorder.prepare()
-            surface = recorder.surface
-            recorder.start()
-            engine = Story3DEngine(surface, videoSize.first, videoSize.second)
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, videoSize.first, videoSize.second).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, if (base == 1080) 8_000_000 else 4_000_000)
+                setInteger(MediaFormat.KEY_FRAME_RATE, 15)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = encoder.createInputSurface()
+            muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            encoder.start()
+            engine = Story3DEngine(inputSurface, videoSize.first, videoSize.second)
             engine.start()
+
+            fun drainEncoder(endOfStream: Boolean) {
+                var idleAfterEos = 0
+                while (true) {
+                    val outputIndex = encoder!!.dequeueOutputBuffer(info, if (endOfStream) 10_000L else 0L)
+                    when {
+                        outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                            if (!endOfStream) return
+                            idleAfterEos++
+                            if (idleAfterEos >= 4) throw IllegalStateException("Video encoder timed out while finalizing the MP4.")
+                        }
+                        outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            if (muxerStarted) throw IllegalStateException("Video encoder changed output format more than once.")
+                            videoTrack = muxer!!.addTrack(encoder!!.outputFormat)
+                            muxer!!.start()
+                            muxerStarted = true
+                        }
+                        outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
+                        outputIndex >= 0 -> {
+                            val output = encoder!!.getOutputBuffer(outputIndex)
+                                ?: throw IllegalStateException("Video encoder returned an empty output buffer.")
+                            if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+                            if (info.size > 0) {
+                                if (!muxerStarted || videoTrack < 0) throw IllegalStateException("Video encoder produced frames before its output format was ready.")
+                                output.position(info.offset)
+                                output.limit(info.offset + info.size)
+                                muxer!!.writeSampleData(videoTrack, output, info)
+                            }
+                            val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            encoder!!.releaseOutputBuffer(outputIndex, false)
+                            if (eos) {
+                                outputEos = true
+                                return
+                            }
+                        }
+                    }
+                }
+            }
+
             val total = scenes.size + 1
             val availableSeconds = (targetSeconds - 2).coerceAtLeast(scenes.size * 2)
             val baseSceneSeconds = availableSeconds / scenes.size
             val extraSceneSeconds = availableSeconds % scenes.size
             val frameMs = 1000L / 15L
             var elapsedSeconds = 0
+            var presentationFrame = 0
             for (index in 0 until total) {
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
-                    engine.draw(frame + index * 10000, index, elapsedSeconds * 15 + frame)
+                    engine!!.draw(presentationFrame, index, presentationFrame)
+                    presentationFrame++
                     if (frame % 15 == 0) {
                         val completed = elapsedSeconds + frame / 15
                         val percent = (completed * 95 / targetSeconds.coerceAtLeast(1)).coerceIn(1, 95)
                         jsCallback("onVideoProgress", "$percent")
                     }
+                    drainEncoder(false)
                     Thread.sleep(frameMs)
                 }
                 elapsedSeconds += duration
             }
             jsCallback("onVideoProgress", "96")
-            // Finalize the encoder while its input surface and EGL producer are still
-            // alive. Destroying the EGL window surface first can prevent MediaRecorder
-            // from draining the final encoded buffers and makes stop() fail on emulators
-            // and some physical devices.
-            try {
-                recorder.stop()
-            } catch (e: RuntimeException) {
-                throw IllegalStateException("MediaRecorder could not finalize the MP4: " + (e.message ?: "encoder stopped without a valid video") + ".", e)
-            } finally {
-                try { engine.stop() } catch (_: Exception) {}
-                engine = null
-            }
+            encoder!!.signalEndOfInputStream()
+            try { engine!!.stop() } finally { engine = null }
+            val deadline = System.currentTimeMillis() + 40_000L
+            while (!outputEos && System.currentTimeMillis() < deadline) drainEncoder(true)
+            if (!outputEos) throw IllegalStateException("Video encoder did not signal end of stream.")
+            if (!muxerStarted || videoTrack < 0) throw IllegalStateException("Video encoder did not produce a valid video track.")
+            muxer!!.stop()
+            muxerStarted = false
             jsCallback("onVideoProgress", "97")
             if (!file.exists() || file.length() < 4096L) {
                 throw IllegalStateException("MP4 finalization produced an empty or incomplete file.")
@@ -490,10 +534,10 @@ class MainActivity : Activity() {
                 var hasVideoTrack = false
                 var durationUs = 0L
                 for (track in 0 until checkExtractor.trackCount) {
-                    val format = checkExtractor.getTrackFormat(track)
-                    if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
+                    val trackFormat = checkExtractor.getTrackFormat(track)
+                    if (trackFormat.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
                         hasVideoTrack = true
-                        durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+                        durationUs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) trackFormat.getLong(MediaFormat.KEY_DURATION) else 0L
                         break
                     }
                 }
@@ -506,9 +550,11 @@ class MainActivity : Activity() {
             jsCallback("onVideoProgress", "97")
         } finally {
             try { engine?.stop() } catch (_: Exception) {}
-            try { recorder.reset() } catch (_: Exception) {}
-            recorder.release()
-            surface?.release()
+            try { encoder?.stop() } catch (_: Exception) {}
+            try { encoder?.release() } catch (_: Exception) {}
+            try { inputSurface?.release() } catch (_: Exception) {}
+            try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
+            try { muxer?.release() } catch (_: Exception) {}
         }
     }
 
