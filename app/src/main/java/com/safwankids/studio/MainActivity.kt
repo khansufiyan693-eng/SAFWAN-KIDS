@@ -557,15 +557,15 @@ class MainActivity : Activity() {
             }
 
             val total = scenes.size + 1
-            val availableSeconds = (targetSeconds - 2).coerceAtLeast(scenes.size * 2)
-            val baseSceneSeconds = availableSeconds / scenes.size
-            val extraSceneSeconds = availableSeconds % scenes.size
+            val openingFrames = 30
+            val availableFrames = (targetSeconds - 2).coerceAtLeast(1) * 15
+            val baseSceneFrames = availableFrames / scenes.size
+            val extraSceneFrames = availableFrames % scenes.size
             val frameMs = 1000L / 15L
-            var elapsedSeconds = 0
+            var elapsedFrames = 0
             var presentationFrame = 0
             for (index in 0 until total) {
-                val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
-                val frames = duration * 15
+                val frames = if (index == 0) openingFrames else baseSceneFrames + if (index - 1 < extraSceneFrames) 1 else 0
                 for (frame in 0 until frames) {
                     val sceneData = visualScenes.getOrNull(index - 1)
                     val sceneText = if (index == 0) "SAFWAN KIDS opening" else sceneData?.description?.ifBlank { scenes.getOrNull(index - 1).orEmpty() } ?: scenes.getOrNull(index - 1).orEmpty()
@@ -573,14 +573,14 @@ class MainActivity : Activity() {
                     engine!!.draw(presentationFrame, index, presentationFrame, sceneText, visibleCharacters)
                     presentationFrame++
                     if (frame % 15 == 0) {
-                        val completed = elapsedSeconds + frame / 15
-                        val percent = (completed * 95 / targetSeconds.coerceAtLeast(1)).coerceIn(1, 95)
+                        val completedFrames = elapsedFrames + frame
+                        val percent = (completedFrames * 95 / (targetSeconds.coerceAtLeast(1) * 15)).coerceIn(1, 95)
                         jsCallback("onVideoProgress", "$percent")
                     }
                     drainEncoder(false)
                     Thread.sleep(frameMs)
                 }
-                elapsedSeconds += duration
+                elapsedFrames += frames
             }
             jsCallback("onVideoProgress", "96")
             encoder!!.signalEndOfInputStream()
