@@ -641,22 +641,41 @@ class MainActivity : Activity() {
 
     private data class LocalWavPcm(val sampleRate: Int, val channels: Int, val bitsPerSample: Int, val pcm: ByteArray)
 
+    private data class LocalVoiceSegment(
+        val speaker: String,
+        val text: String,
+        val gender: String,
+        val age: String,
+        val style: String,
+        val emotion: String
+    )
+
     private fun synthesizeLocalVoiceToWav(text: String, language: String, file: File) {
         val localeCandidates = when (language) {
             "ur" -> listOf(Locale.forLanguageTag("ur-IN"), Locale.forLanguageTag("ur-PK"), Locale("ur"))
             "hi" -> listOf(Locale.forLanguageTag("hi-IN"), Locale("hi"))
             else -> listOf(Locale.forLanguageTag("en-IN"), Locale("en"))
         }
-        val segments = mutableListOf<String>()
+        val segments = mutableListOf<LocalVoiceSegment>()
         try {
             val array = org.json.JSONArray(text)
             for (i in 0 until array.length()) {
-                val spoken = array.optJSONObject(i)?.optString("text")?.trim().orEmpty()
-                if (spoken.isNotEmpty()) segments.add(spoken)
+                val item = array.optJSONObject(i) ?: continue
+                val spoken = item.optString("text").trim()
+                if (spoken.isNotEmpty()) segments.add(
+                    LocalVoiceSegment(
+                        item.optString("speaker", "راوی"),
+                        spoken,
+                        item.optString("voiceGender", ""),
+                        item.optString("voiceAge", ""),
+                        item.optString("voiceStyle", ""),
+                        item.optString("emotion", "")
+                    )
+                )
             }
         } catch (_: Exception) { }
-        if (segments.isEmpty()) segments.add(text.trim())
-        if (segments.all { it.isBlank() }) throw IllegalArgumentException("آواز کے لیے متن موجود نہیں۔")
+        if (segments.isEmpty()) segments.add(LocalVoiceSegment("راوی", text.trim(), "female", "adult", "warm storyteller", "gentle"))
+        if (segments.all { it.text.isBlank() }) throw IllegalArgumentException("آواز کے لیے متن موجود نہیں۔")
 
         val initialized = CountDownLatch(1)
         val initStatus = AtomicInteger(Int.MIN_VALUE)
@@ -672,17 +691,60 @@ class MainActivity : Activity() {
                 ?: throw IllegalStateException("فون کے TTS انجن میں منتخب زبان کا وائس ڈیٹا موجود نہیں۔ فون کی Text-to-Speech settings میں اردو، ہندی یا انگریزی زبان انسٹال کریں۔")
             val languageResult = engine.setLanguage(locale)
             if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                throw IllegalStateException("فون کا TTS انجن ${locale.displayName} زبان سپورٹ نہیں کرتا۔")
+                throw IllegalStateException("فون کا TTS انجن " + locale.displayName + " زبان سپورٹ نہیں کرتا۔")
             }
 
+            // Use distinct offline voices where the device actually provides them.
+            // Never silently switch to a network voice or a paid cloud provider.
+            val offlineVoices = try {
+                engine.voices.filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired }
+            } catch (_: Exception) { emptyList() }
+            val voiceBySpeaker = mutableMapOf<String, String>()
+            val usedVoiceNames = mutableSetOf<String>()
             var partIndex = 0
             for (segment in segments) {
-                for (chunk in splitTtsText(segment, 3000)) {
-                    val partFile = File(cacheDir, "safwan_local_tts_${System.currentTimeMillis()}_${partIndex++}.wav")
+                val speaker = segment.speaker.ifBlank { "راوی" }
+                val lower = (segment.style + " " + segment.emotion + " " + segment.age).lowercase()
+                val male = segment.gender.equals("male", true) || segment.gender.equals("boy", true) ||
+                    listOf("male", "boy", "masculine", "deep voice").any { lower.contains(it) }
+                val female = segment.gender.equals("female", true) || segment.gender.equals("girl", true)
+                val chosenVoiceName = voiceBySpeaker.getOrPut(speaker) {
+                    val matching = offlineVoices.filter { voice ->
+                        val name = voice.name.lowercase()
+                        if (male) listOf("male", "man", "masculine", "boy").any { name.contains(it) }
+                        else if (female) listOf("female", "woman", "feminine", "girl").any { name.contains(it) }
+                        else false
+                    }
+                    val pool = matching.ifEmpty { offlineVoices }
+                    (pool.firstOrNull { it.name !in usedVoiceNames } ?: pool.firstOrNull())?.name.orEmpty()
+                }
+                if (chosenVoiceName.isNotBlank()) {
+                    val selected = offlineVoices.firstOrNull { it.name == chosenVoiceName }
+                    if (selected != null) {
+                        try {
+                            if (engine.setVoice(selected) == TextToSpeech.SUCCESS) usedVoiceNames.add(selected.name)
+                        } catch (_: Exception) { }
+                    }
+                }
+                val speechRate = when {
+                    listOf("excited", "energetic", "happy", "joyful", "playful").any { lower.contains(it) } -> 1.04f
+                    listOf("calm", "gentle", "sad", "soft", "tender", "soothing").any { lower.contains(it) } -> 0.91f
+                    else -> 0.97f
+                }
+                val pitch = when {
+                    listOf("child", "young", "cute", "playful").any { lower.contains(it) } -> 1.10f
+                    male -> 0.94f
+                    female -> 1.04f
+                    else -> 1.0f
+                }
+                engine.setSpeechRate(speechRate)
+                engine.setPitch(pitch)
+                for (chunk in splitTtsText(segment.text, 3000)) {
+                    val partFile = File(cacheDir, "safwan_local_tts_" + System.currentTimeMillis() + "_" + partIndex++ + ".wav")
                     try {
                         val completed = CountDownLatch(1)
                         val failure = AtomicReference<String?>(null)
-                        val utteranceId = "safwan_local_${partIndex}"
+                        val utteranceId = "safwan_local_" + partIndex
                         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(id: String?) {}
                             override fun onDone(id: String?) { if (id == utteranceId) completed.countDown() }
@@ -694,7 +756,7 @@ class MainActivity : Activity() {
                             }
                             override fun onError(id: String?, errorCode: Int) {
                                 if (id == utteranceId) {
-                                    failure.set("Android TTS error code: $errorCode")
+                                    failure.set("Android TTS error code: " + errorCode)
                                     completed.countDown()
                                 }
                             }
