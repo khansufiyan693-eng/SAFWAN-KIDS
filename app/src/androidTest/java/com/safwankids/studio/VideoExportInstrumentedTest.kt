@@ -65,8 +65,11 @@ class VideoExportInstrumentedTest {
             val voiceJson = """[{"text":"Hello! Welcome to our happy garden story."}]"""
             val js = """
                 window.__ciVideoResult = 'RUNNING';
-                window.onVideoReady = function(uri) { window.__ciVideoResult = 'READY|' + uri; };
-                window.onVideoError = function(message) { window.__ciVideoResult = 'ERROR|' + message; };
+                window.alert = function() {};
+                const __appReady = window.onVideoReady;
+                const __appError = window.onVideoError;
+                window.onVideoReady = function(uri) { if (__appReady) __appReady(uri); window.__ciVideoResult = 'READY|' + uri; };
+                window.onVideoError = function(message) { if (__appError) __appError(message); window.__ciVideoResult = 'ERROR|' + message; };
                 window.AndroidTTS.createStoryVideo(
                     'SAFWAN CI MP4 test',
                     ${JSONObject.quote(story)},
