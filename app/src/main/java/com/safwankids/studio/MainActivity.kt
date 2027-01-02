@@ -138,15 +138,49 @@ class MainActivity : Activity() {
         }
     }
 
+    @Synchronized
+    private fun publisherClientToken(base: String, pairingSecret: String): String {
+        val saved = settings.getString("publisher_client_token", "").orEmpty()
+        if (saved.isNotBlank()) return saved
+        var clientId = settings.getString("publisher_client_id", "").orEmpty()
+        if (clientId.isBlank()) {
+            clientId = java.util.UUID.randomUUID().toString()
+            settings.edit().putString("publisher_client_id", clientId).apply()
+        }
+        val connection = (URL(base + "/api/pair").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer " + pairingSecret)
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+        try {
+            connection.outputStream.use {
+                it.write(JSONObject().put("client_id", clientId).toString().toByteArray(Charsets.UTF_8))
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val result = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("error", raw.ifBlank { "HTTP $code" }) }
+            if (code !in 200..299) throw IllegalStateException(result.optString("error", "Publisher pairing failed (HTTP $code)"))
+            val token = result.optString("client_token")
+            if (token.isBlank()) throw IllegalStateException("Publisher نے محفوظ device token واپس نہیں کیا۔")
+            settings.edit().putString("publisher_client_token", token).apply()
+            return token
+        } finally { connection.disconnect() }
+    }
+
     private fun publisherRequest(path: String, method: String, body: JSONObject? = null): JSONObject {
         val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
         val secret = settings.getString("publisher_secret", "").orEmpty()
         if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher Worker URL اور Pairing Secret محفوظ کریں۔")
+        val clientToken = publisherClientToken(base, secret)
         val conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 20000
             readTimeout = 180000
-            setRequestProperty("Authorization", "Bearer " + secret)
+            setRequestProperty("Authorization", "Bearer " + clientToken)
             if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8") }
         }
         try {
@@ -167,6 +201,7 @@ class MainActivity : Activity() {
                 val base = settings.getString("publisher_url", "").orEmpty().trim().trimEnd('/')
                 val secret = settings.getString("publisher_secret", "").orEmpty()
                 if (base.isBlank() || secret.isBlank()) throw IllegalStateException("پہلے Publisher کی سیٹنگز محفوظ کریں۔")
+                val clientToken = publisherClientToken(base, secret)
                 val uri = Uri.parse(uriText)
                 val fileInfo: Pair<Long, java.io.InputStream> = when (uri.scheme) {
                     "content" -> {
@@ -199,7 +234,7 @@ class MainActivity : Activity() {
                     readTimeout = 600000
                     doOutput = true
                     setFixedLengthStreamingMode(size)
-                    setRequestProperty("Authorization", "Bearer " + secret)
+                    setRequestProperty("Authorization", "Bearer " + clientToken)
                     setRequestProperty("Content-Type", "video/mp4")
                     setRequestProperty("X-Video-Size", size.toString())
                 }
@@ -233,7 +268,7 @@ class MainActivity : Activity() {
                 jsCallback("onPublisherError", JSONObject.quote("Worker کا HTTPS URL اور Pairing Secret درج کریں۔"))
                 return
             }
-            settings.edit().putString("publisher_url", clean).putString("publisher_secret", pairingSecret.trim()).apply()
+            settings.edit().putString("publisher_url", clean).putString("publisher_secret", pairingSecret.trim()).remove("publisher_client_token").apply()
             jsCallback("onPublisherConfigured", "true")
         }
         @JavascriptInterface
