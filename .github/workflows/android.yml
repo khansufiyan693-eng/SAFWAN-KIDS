@@ -40,6 +40,12 @@ jobs:
           name: SAFWAN-KIDS-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Enable KVM permissions when available
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
       - name: Run MP4 export test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -49,6 +55,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          disable-linux-hw-accel: auto
           emulator-boot-timeout: 900
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048
           disable-spellchecker: true
