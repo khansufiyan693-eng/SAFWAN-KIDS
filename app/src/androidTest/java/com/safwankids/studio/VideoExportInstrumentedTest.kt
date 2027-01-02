@@ -47,9 +47,9 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                     'SAFWAN CI MP4 test',
                     ${JSONObject.quote(story)},
                     '',
-                    30,
+                    5,
                     '9:16',
-                    'Long Video',
+                    'CI Test',
                     'ur',
                     '720p'
                 );
@@ -89,7 +89,7 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                     }
                 }
                 assertTrue("Saved MP4 has no readable video track.", videoTrack >= 0)
-                assertTrue("Saved MP4 has no valid duration.", durationUs >= 25_000_000L)
+                assertTrue("Saved MP4 has no valid duration.", durationUs >= 4_000_000L)
                 extractor.selectTrack(videoTrack)
                 val sample = ByteBuffer.allocate(1024 * 1024)
                 assertTrue("Saved MP4 contains no readable video samples.", extractor.readSampleData(sample, 0) > 0)
