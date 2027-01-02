@@ -195,7 +195,7 @@ function generateAIStory(){
  if(!topic){$('aiStatus').textContent='پہلے اپنا پرامپٹ لکھیں۔';$('topic').focus();return;}
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI سہولت Android ایپ میں دستیاب ہے۔';return;}
  const aspect=$('storyAspect')?.value||'9:16';
- const promptKind=/\b(short|shorts|reel|reels)\b|شارٹ|مختصر/i.test(topic)?'Short Video':/\b(long|full(?:\s+length)?)\b|طویل|لمبی|لمبا/i.test(topic)?'Long Video':null;
+ const promptKind=/\b(short|shorts|reel|reels)\b|شارٹ|مختصر/i.test(topic)?'Short Video':/\b(long\s+video|full(?:\s+length)?\s+video)\b|طویل\s+ویڈیو|لمبی\s+ویڈیو/i.test(topic)?'Long Video':null;
  const kind=promptKind||$('kind')?.value||'Long Video';
  $('kind').value=kind;
  const duration=kind==='Short Video'?60:180;
