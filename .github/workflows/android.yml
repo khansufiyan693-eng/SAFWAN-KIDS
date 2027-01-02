@@ -4,7 +4,7 @@ on:
     branches: [ main, offline-cartoon-video-engine ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -46,3 +46,11 @@ jobs:
           disable-spellchecker: true
           disable-animations: true
           script: gradle connectedDebugAndroidTest
+      - name: Publish direct APK download on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-build-${{ github.run_number }}
+          name: SAFWAN KIDS Android build ${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
+          make_latest: true
