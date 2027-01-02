@@ -468,18 +468,17 @@ class MainActivity : Activity() {
                 elapsedSeconds += duration
             }
             jsCallback("onVideoProgress", "96")
-            engine.stop()
-            engine = null
-            // Surface swaps are queued asynchronously by the encoder. Give MediaRecorder
-            // time to consume the final EGL buffer before stopping and finalizing the MP4.
-            // This avoids stop() seeing an empty/incomplete stream on slower devices/emulators.
-            Thread.sleep(1000)
-            // MediaRecorder finalizes the MP4 container here. Do not report success
-            // until stop() has completed and the file contains a readable video track.
+            // Finalize the encoder while its input surface and EGL producer are still
+            // alive. Destroying the EGL window surface first can prevent MediaRecorder
+            // from draining the final encoded buffers and makes stop() fail on emulators
+            // and some physical devices.
             try {
                 recorder.stop()
             } catch (e: RuntimeException) {
                 throw IllegalStateException("MediaRecorder could not finalize the MP4: " + (e.message ?: "encoder stopped without a valid video") + ".", e)
+            } finally {
+                try { engine.stop() } catch (_: Exception) {}
+                engine = null
             }
             jsCallback("onVideoProgress", "97")
             if (!file.exists() || file.length() < 4096L) {
