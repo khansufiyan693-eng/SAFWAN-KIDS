@@ -1048,7 +1048,8 @@ class MainActivity : Activity() {
             audioExtractor.setDataSource(this, audioUri, null)
             var videoTrack = -1
             var audioTrack = -1
-            var videoDurationUs = Long.MAX_VALUE
+            var videoDurationUs = 0L
+            var videoFormat: MediaFormat? = null
             for (i in 0 until videoExtractor.trackCount) {
                 val format = videoExtractor.getTrackFormat(i)
                 if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
@@ -1069,6 +1070,24 @@ class MainActivity : Activity() {
             muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             videoExtractor.selectTrack(videoTrack)
             audioExtractor.selectTrack(audioTrack)
+            if (videoDurationUs <= 0L) {
+                var firstSampleUs = -1L
+                var lastSampleUs = -1L
+                while (true) {
+                    val sampleTimeUs = videoExtractor.sampleTime
+                    if (sampleTimeUs >= 0L) {
+                        if (firstSampleUs < 0L) firstSampleUs = sampleTimeUs
+                        lastSampleUs = sampleTimeUs
+                    }
+                    if (!videoExtractor.advance()) break
+                }
+                if (firstSampleUs >= 0L && lastSampleUs >= firstSampleUs) {
+                    val frameRate = if (videoFormat?.containsKey(MediaFormat.KEY_FRAME_RATE) == true) videoFormat!!.getInteger(MediaFormat.KEY_FRAME_RATE).coerceAtLeast(1) else 15
+                    videoDurationUs = lastSampleUs - firstSampleUs + 1_000_000L / frameRate
+                } else {
+                    videoDurationUs = Long.MAX_VALUE
+                }
+            }
             val outVideoTrack = muxer.addTrack(videoExtractor.getTrackFormat(videoTrack))
             val outAudioTrack = muxer.addTrack(audioExtractor.getTrackFormat(audioTrack))
             muxer.start()
