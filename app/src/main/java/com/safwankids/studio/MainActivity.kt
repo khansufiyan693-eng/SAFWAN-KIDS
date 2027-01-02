@@ -1054,6 +1054,7 @@ class MainActivity : Activity() {
                 val format = videoExtractor.getTrackFormat(i)
                 if (format.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
                     videoTrack = i
+                    videoFormat = format
                     if (format.containsKey(MediaFormat.KEY_DURATION)) videoDurationUs = format.getLong(MediaFormat.KEY_DURATION)
                     break
                 }
