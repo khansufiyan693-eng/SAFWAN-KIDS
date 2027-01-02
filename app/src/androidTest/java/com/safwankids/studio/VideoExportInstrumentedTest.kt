@@ -95,7 +95,7 @@ class VideoExportInstrumentedTest {
             val uri = Uri.parse(outcome.removePrefix("READY|"))
             savedUri = uri
             assertTrue("Add-audio action was not shown after the silent MP4 was saved.",
-                evaluate(web, "!!document.getElementById('editAudioAction')") == "\"true\"")
+                evaluate(web, "!!document.getElementById('editAudioAction')") == "true")
             assertEquals("content", uri.scheme)
             assertEquals("video/mp4", context.contentResolver.getType(uri))
 
