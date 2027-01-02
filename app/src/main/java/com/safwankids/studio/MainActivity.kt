@@ -30,6 +30,9 @@ import android.media.MediaMuxer
 import android.media.MediaPlayer
 import android.media.MediaFormat
 import java.nio.ByteBuffer
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+import android.util.Base64
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -60,6 +63,7 @@ class MainActivity : Activity() {
     private val requestExportBackup = 7101
     private val requestImportBackup = 7102
     private val requestEditAudio = 7103
+    private val requestReferenceImage = 7104
     private var pendingVideoForAudio: Uri? = null
     private var speechPlayer: MediaPlayer? = null
 
@@ -69,7 +73,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun requestGemini(prompt: String) {
+    private fun requestGemini(prompt: String, imageDataUrl: String? = null) {
         val key = settings.getString("gemini_api_key", null)
         if (key.isNullOrBlank()) {
             jsCallback("onGeminiError", JSONObject.quote("پہلے چینل/سیٹنگز میں Gemini API key محفوظ کریں۔"))
@@ -87,9 +91,18 @@ class MainActivity : Activity() {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("x-goog-api-key", key)
                 }
+                val inputValue: Any = if (!imageDataUrl.isNullOrBlank() && imageDataUrl.contains(",")) {
+                    val encodedImage = imageDataUrl.substringAfter(",", "")
+                    if (encodedImage.isBlank() || encodedImage.length > 1_000_000) {
+                        throw IllegalArgumentException("تصویر بہت بڑی ہے؛ چھوٹی تصویر منتخب کریں۔")
+                    }
+                    org.json.JSONArray()
+                        .put(JSONObject().put("type", "image").put("mime_type", "image/jpeg").put("data", encodedImage))
+                        .put(JSONObject().put("type", "text").put("text", prompt))
+                } else prompt
                 val body = JSONObject()
                     .put("model", "gemini-3.5-flash-lite")
-                    .put("input", prompt)
+                    .put("input", inputValue)
                     .put("store", false)
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
@@ -256,6 +269,20 @@ class MainActivity : Activity() {
         fun hasGeminiKey(): Boolean = !settings.getString("gemini_api_key", null).isNullOrBlank()
         @JavascriptInterface
         fun generateStory(prompt: String) { requestGemini(prompt) }
+        @JavascriptInterface
+        fun generateStory(prompt: String, imageDataUrl: String) { requestGemini(prompt, imageDataUrl) }
+        @JavascriptInterface
+        fun pickReferenceImage() {
+            try {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                }
+                startActivityForResult(intent, requestReferenceImage)
+            } catch (e: Exception) {
+                jsCallback("onReferenceImageError", JSONObject.quote(e.message ?: "تصویر منتخب نہیں ہو سکی۔"))
+            }
+        }
         @JavascriptInterface
         fun speak(text: String, language: String) {
             if (text.isBlank()) return
@@ -1069,10 +1096,60 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("file:///android_asset/index.html")
     }
+    private fun importReferenceImage(uri: Uri) {
+        thread(name = "SafwanReferenceImage") {
+            try {
+                val raw = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 12 * 1024 * 1024) throw IllegalArgumentException("تصویر 12 MB سے بڑی ہے؛ چھوٹی تصویر منتخب کریں۔")
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: throw IllegalStateException("تصویر فائل نہیں کھل سکی۔")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalArgumentException("یہ درست تصویر فائل نہیں ہے۔")
+                var sample = 1
+                while (bounds.outWidth / sample > 768 || bounds.outHeight / sample > 768) sample *= 2
+                val bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                    ?: throw IllegalStateException("تصویر کھولی نہیں جا سکی۔")
+                val scaled = if (bitmap.width > 768 || bitmap.height > 768) {
+                    val scale = min(768f / bitmap.width, 768f / bitmap.height)
+                    Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+                } else bitmap
+                val compressed = ByteArrayOutputStream()
+                var quality = 78
+                do {
+                    compressed.reset()
+                    scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, compressed)
+                    quality -= 8
+                } while (compressed.size() > 700 * 1024 && quality >= 54)
+                if (scaled !== bitmap) scaled.recycle()
+                bitmap.recycle()
+                if (compressed.size() > 700 * 1024) throw IllegalStateException("تصویر چھوٹی نہیں ہو سکی؛ دوسری تصویر منتخب کریں۔")
+                val dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(compressed.toByteArray(), Base64.NO_WRAP)
+                val payload = JSONObject().put("dataUrl", dataUrl).put("name", "reference-image.jpg")
+                jsCallback("onReferenceImageSelected", payload.toString())
+            } catch (e: Exception) {
+                jsCallback("onReferenceImageError", JSONObject.quote(e.message ?: "تصویر اپ لوڈ نہیں ہو سکی۔"))
+            }
+        }
+    }
+
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode == requestReferenceImage) {
+                jsCallback("onReferenceImageCancelled", "true")
+                return
+            }
             if (requestCode == requestExportBackup || requestCode == requestImportBackup) {
                 pendingBackupJson = null
                 jsCallback("onBackupCancelled", "true")
@@ -1080,6 +1157,10 @@ class MainActivity : Activity() {
             return
         }
         val uri = data.data!!
+        if (requestCode == requestReferenceImage) {
+            importReferenceImage(uri)
+            return
+        }
         if (requestCode == requestEditAudio) {
             val video = pendingVideoForAudio
             pendingVideoForAudio = null
