@@ -7,6 +7,10 @@ import android.os.SystemClock
 import android.util.Log
 import java.lang.reflect.InvocationTargetException
 import android.test.InstrumentationTestCase
+import junit.framework.Assert.assertEquals
+import junit.framework.Assert.assertFalse
+import junit.framework.Assert.assertNotNull
+import junit.framework.Assert.assertTrue
 import android.webkit.WebView
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -16,9 +20,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 class VideoExportInstrumentedTest : InstrumentationTestCase() {
     fun testLongVideoRendersFinalizesAndAppearsInGallery() {
-        val context = instrumentation.targetContext
+        val context = getInstrumentation().targetContext
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val activity = instrumentation.startActivitySync(intent) as MainActivity
+        val activity = getInstrumentation().startActivitySync(intent) as MainActivity
         var savedUri: Uri? = null
         var editedUri: Uri? = null
         val wav = java.io.File(context.cacheDir, "ci_voice.wav")
@@ -144,13 +148,13 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
             savedUri?.let { context.contentResolver.delete(it, null, null) }
             wav.delete()
             aac.delete()
-            instrumentation.runOnMainSync { activity.finish() }
+            getInstrumentation().runOnMainSync { activity.finish() }
         }
     }
 
     fun testOnDeviceTtsForUrduHindiAndEnglishOrClearUnsupportedState() {
-        val context = instrumentation.targetContext
-        val activity = instrumentation.startActivitySync(
+        val context = getInstrumentation().targetContext
+        val activity = getInstrumentation().startActivitySync(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ) as MainActivity
         val synthesize = MainActivity::class.java.getDeclaredMethod(
@@ -189,7 +193,7 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                 }
             }
         } finally {
-            instrumentation.runOnMainSync { activity.finish() }
+            getInstrumentation().runOnMainSync { activity.finish() }
         }
     }
 
@@ -208,7 +212,7 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
     private fun evaluate(web: WebView, javascript: String): String {
         val value = AtomicReference<String>()
         val latch = CountDownLatch(1)
-        instrumentation.runOnMainSync {
+        getInstrumentation().runOnMainSync {
             web.evaluateJavascript(javascript) {
                 value.set(it ?: "null")
                 latch.countDown()
