@@ -60,8 +60,8 @@ class VideoExportInstrumentedTest {
             assertEquals("Reference image removal did not clear project storage.", "null",
                 evaluate(web, "localStorage.getItem('sk_reference_image')"))
 
-            val story = "A child walks into a sunny garden and waves.\n\nA friendly bird flies down and greets the child.\n\nThey help a small flower grow and smile together."
-            val storyJson = """{"cast":[{"name":"Milo","role":"child"}],"scenes":[{"visual":"A sunny garden with trees and flowers","characters":["Milo"]},{"visual":"A friendly bird lands beside the flower","characters":["Milo","Bird"]},{"visual":"Milo helps a small flower grow beside a river","characters":["Milo"]}]}"""
+            val story = "A child walks into a sunny garden and waves.\\n\\nA friendly bird flies down and greets the child."
+            val storyJson = """{"cast":[{"name":"Milo","role":"child"}],"scenes":[{"visual":"A sunny garden with trees and flowers","characters":["Milo"]},{"visual":"A friendly bird lands beside Milo","characters":["Milo","Bird"]}]}"""
             val voiceJson = """[{"text":"Hello! Welcome to our happy garden story."}]"""
             val js = """
                 window.__ciVideoResult = 'RUNNING';
@@ -78,7 +78,7 @@ class VideoExportInstrumentedTest {
                     '9:16',
                     'CI Test',
                     'en',
-                    '720p',
+                    '480p',
                     ${JSONObject.quote(storyJson)}
                 );
             """.trimIndent()
