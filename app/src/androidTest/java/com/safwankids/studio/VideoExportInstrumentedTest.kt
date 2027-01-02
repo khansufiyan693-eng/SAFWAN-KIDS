@@ -62,7 +62,7 @@ class VideoExportInstrumentedTest {
 
             val story = "A child walks into a sunny garden and waves.\n\nA friendly bird flies down and greets the child.\n\nThey help a small flower grow and smile together."
             val storyJson = """{"cast":[{"name":"Milo","role":"child"}],"scenes":[{"visual":"A sunny garden with trees and flowers","characters":["Milo"]},{"visual":"A friendly bird lands beside the flower","characters":["Milo","Bird"]},{"visual":"Milo helps a small flower grow beside a river","characters":["Milo"]}]}"""
-                    ${JSONObject.quote(voiceJson)},
+            val voiceJson = """[{"text":"Hello! Welcome to our happy garden story."}]"""
             val js = """
                 window.__ciVideoResult = 'RUNNING';
                 window.onVideoReady = function(uri) { window.__ciVideoResult = 'READY|' + uri; };
@@ -70,7 +70,7 @@ class VideoExportInstrumentedTest {
                 window.AndroidTTS.createStoryVideo(
                     'SAFWAN CI MP4 test',
                     ${JSONObject.quote(story)},
-                    ${JSONObject.quote("[{\\"text\\":\\"Hello! Welcome to our happy garden story.\\"}]")},
+                    ${JSONObject.quote(voiceJson)},
                     5,
                     '9:16',
                     'CI Test',
