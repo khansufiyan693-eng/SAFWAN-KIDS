@@ -16,8 +16,8 @@
 <label for="storyLanguage">ویڈیو کی زبان</label>
 <select id="storyLanguage" class="field"><option value="ur" selected>اردو</option><option value="hi">हिन्दी</option><option value="en">English</option></select>
 <label for="storyAspect">ویڈیو فارمیٹ</label>
-<select id="storyAspect" class="field"><option value="9:16">9:16 — Reels / Shorts</option><option value="16:9">16:9 — YouTube</option><option value="1:1">1:1 — Square</option></select>
-<input id="kind" type="hidden" value="Long Video"><input id="storyDuration" type="hidden" value="180"><input id="storyQuality" type="hidden" value="1080p">
+<select id="storyAspect" class="field"><option value="16:9" selected>16:9 — YouTube</option><option value="9:16">9:16 — Reels / Shorts</option><option value="1:1">1:1 — Square</option></select>
+<label for="kind">ویڈیو کی قسم</label><select id="kind" class="field" onchange="updateDurationOptions()"><option value="Long Video" selected>Long Video</option><option value="Short Video">Short Video</option></select><input id="storyDuration" type="hidden" value="180"><input id="storyQuality" type="hidden" value="1080p">
 <button class="btn" style="width:100%;padding:16px;font-size:17px" onclick="generateAIStory()">✨ ایک بہترین ویڈیو بنائیں</button>
 <div id="aiStatus" class="muted" aria-live="polite"></div><div id="output"></div><span id="videoStatus" class="muted"></span>
 </div></section>
@@ -40,9 +40,8 @@ function preset(cat){show('scripts');$('topic').value=cat+' کی ایک نئی �
 function makeStory(){generateAIStory();}
 function updateDurationOptions(){
  const kind=$('kind').value, duration=$('storyDuration');
- Array.from(duration.options).forEach(o=>{o.hidden=kind==='Short Video'&&Number(o.value)>60;});
- if(kind==='Short Video'&&Number(duration.value)>60)duration.value='60';
- if(kind==='Short Video')$('storyAspect').value='9:16';
+ if(kind==='Short Video'){duration.value='60';$('storyAspect').value='9:16';}
+ else{duration.value='180';if($('storyAspect').value==='9:16')$('storyAspect').value='16:9';}
 }
 
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -194,12 +193,11 @@ function generateAIStory(){
  const lang=$('storyLanguage')?.value||'ur',topic=$('topic').value.trim();
  if(!topic){$('aiStatus').textContent='پہلے اپنا پرامپٹ لکھیں۔';$('topic').focus();return;}
  if(!window.AndroidTTS||!window.AndroidTTS.generateStory){$('aiStatus').textContent='AI سہولت Android ایپ میں دستیاب ہے۔';return;}
- const aspect=$('storyAspect')?.value||'9:16';
  const promptKind=/\b(short|shorts|reel|reels)\b|شارٹ|مختصر/i.test(topic)?'Short Video':/\b(long\s+video|full(?:\s+length)?\s+video)\b|طویل\s+ویڈیو|لمبی\s+ویڈیو/i.test(topic)?'Long Video':null;
  const kind=promptKind||$('kind')?.value||'Long Video';
- $('kind').value=kind;
- const duration=kind==='Short Video'?60:180;
- $('storyDuration').value=String(duration);
+ $('kind').value=kind;updateDurationOptions();
+ const duration=Number($('storyDuration').value)|| (kind==='Short Video'?60:180);
+ const aspect=$('storyAspect')?.value||(kind==='Short Video'?'9:16':'16:9');
  const language=lang==='ur'?'natural fluent Urdu':lang==='hi'?'natural fluent Hindi':'natural fluent English';
  const prompt='Return ONLY valid JSON, no markdown. Create ONE outstanding original child-safe animated video for SAFWAN KIDS. Output language: '+language+'. User prompt or full script: '+topic+'. Video type: '+kind+'. Video format: '+aspect+'. Target duration: '+(kind==='Short Video'?'30 to 60 seconds maximum':'if user specifies a duration follow it; otherwise choose the best concise duration between 30 and 180 seconds')+'. Understand any supplied story exactly; preserve its plot, roles, relationships and intended meaning. Infer cast, setting, scenes and visual style from the prompt. Do not force recurring SAFWAN KIDS characters unless explicitly requested. For every speaking character define name, role, detailed consistent visualDescription, voiceGender (exactly male or female), voiceAge (child, young adult or adult), and a distinctive voiceStyle. Voice direction: beautiful, warm, natural, expressive children\'s animation performance; clear native Urdu/Hindi/Indian English pronunciation; soft rounded tone, human rhythm and believable emotion, never robotic or flat. Each character must keep the SAME assigned voice identity throughout the whole story, distinct from every other speaker. Do not imitate, clone or reproduce any Suno voice or any real person. Give child characters age-appropriate bright, gentle voices; give animal characters a charming but understandable character voice without cartoonish distortion. Keep each speaker assigned only their own dialogue. For every dialogue line, specify emotion and performance cues such as tender, curious, playful, worried, surprised, brave, joyful or soothing; vary pace and pitch naturally. Use a warm expressive storyteller narrator only where useful. Match voice emotion, estimated timing, pauses, lip movement cues and scene actions to the spoken lines. Create a coherent beginning, development, climax and satisfying ending. Every scene must be visually filmable, with clear action, camera, lighting, expressions and movement. Return one story object with title, synopsis, cast, scenes. Each scene: visual, characters, narration, dialogue array of {speaker,line,emotion,estimatedSeconds}, soundEffects array, and optional ambience description. JSON schema: {"story":{"title":"...","synopsis":"...","cast":[{"name":"...","role":"...","visualDescription":"...","voiceGender":"female","voiceAge":"child","voiceStyle":"bright, warm, playful, soft rounded timbre"}],"scenes":[{"visual":"...","characters":["..."],"narration":"...","dialogue":[{"speaker":"...","line":"...","emotion":"joyful","estimatedSeconds":3}],"soundEffects":["..."],"ambience":"..."}]}}. Return ONE story only. No alternative versions.';
  window.pendingStoryDuration=duration;window.pendingStoryKind=kind;window.pendingStoryLanguage=lang;window.pendingStoryPrompt=prompt;window.pendingStoryJsonRetry=0;
