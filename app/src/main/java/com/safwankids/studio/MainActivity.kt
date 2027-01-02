@@ -8,6 +8,13 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.JavascriptInterface
 import android.media.MediaCodecInfo
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import android.view.ViewGroup
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -595,6 +602,156 @@ class MainActivity : Activity() {
     }
 
     private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
+        try {
+            synthesizeCloudVoiceToWav(text, language, file)
+        } catch (cloudError: Exception) {
+            try {
+                synthesizeLocalVoiceToWav(text, language, file)
+            } catch (localError: Exception) {
+                file.delete()
+                throw IllegalStateException(
+                    "Cloud TTS دستیاب نہیں تھا اور فون کی مقامی آواز بھی تیار نہیں ہو سکی۔ Cloud: ${cloudError.message ?: "unavailable"}؛ Android TTS: ${localError.message ?: "unavailable"}",
+                    localError
+                )
+            }
+        }
+    }
+
+    private data class LocalWavPcm(val sampleRate: Int, val channels: Int, val bitsPerSample: Int, val pcm: ByteArray)
+
+    private fun synthesizeLocalVoiceToWav(text: String, language: String, file: File) {
+        val locale = when (language) {
+            "ur" -> Locale.forLanguageTag("ur-IN")
+            "hi" -> Locale.forLanguageTag("hi-IN")
+            else -> Locale.forLanguageTag("en-IN")
+        }
+        val segments = mutableListOf<String>()
+        try {
+            val array = org.json.JSONArray(text)
+            for (i in 0 until array.length()) {
+                val spoken = array.optJSONObject(i)?.optString("text")?.trim().orEmpty()
+                if (spoken.isNotEmpty()) segments.add(spoken)
+            }
+        } catch (_: Exception) { }
+        if (segments.isEmpty()) segments.add(text.trim())
+        if (segments.all { it.isBlank() }) throw IllegalArgumentException("آواز کے لیے متن موجود نہیں۔")
+
+        val initialized = CountDownLatch(1)
+        val initStatus = AtomicInteger(Int.MIN_VALUE)
+        val engine = TextToSpeech(this@MainActivity, TextToSpeech.OnInitListener { status ->
+            initStatus.set(status)
+            initialized.countDown()
+        })
+        val wavParts = mutableListOf<LocalWavPcm>()
+        try {
+            if (!initialized.await(25, TimeUnit.SECONDS)) throw IllegalStateException("Android کا Text-to-Speech انجن شروع نہیں ہوا۔")
+            if (initStatus.get() != TextToSpeech.SUCCESS) throw IllegalStateException("فون میں Text-to-Speech انجن دستیاب نہیں۔")
+            val availability = engine.isLanguageAvailable(locale)
+            if (availability < TextToSpeech.LANG_AVAILABLE) {
+                throw IllegalStateException("فون کے TTS انجن میں ${locale.displayName} زبان کا وائس ڈیٹا موجود نہیں۔ فون کی Text-to-Speech settings میں زبان انسٹال کریں۔")
+            }
+            val languageResult = engine.setLanguage(locale)
+            if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                throw IllegalStateException("فون کا TTS انجن ${locale.displayName} زبان سپورٹ نہیں کرتا۔")
+            }
+
+            var partIndex = 0
+            for (segment in segments) {
+                for (chunk in splitTtsText(segment, 3000)) {
+                    val partFile = File(cacheDir, "safwan_local_tts_${System.currentTimeMillis()}_${partIndex++}.wav")
+                    try {
+                        val completed = CountDownLatch(1)
+                        val failure = AtomicReference<String?>(null)
+                        val utteranceId = "safwan_local_${partIndex}"
+                        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(id: String?) {}
+                            override fun onDone(id: String?) { if (id == utteranceId) completed.countDown() }
+                            override fun onError(id: String?) {
+                                if (id == utteranceId) {
+                                    failure.set("Android TTS آواز بنانے میں ناکام رہا۔")
+                                    completed.countDown()
+                                }
+                            }
+                            override fun onError(id: String?, errorCode: Int) {
+                                if (id == utteranceId) {
+                                    failure.set("Android TTS error code: $errorCode")
+                                    completed.countDown()
+                                }
+                            }
+                        })
+                        val result = engine.synthesizeToFile(chunk, Bundle(), partFile, utteranceId)
+                        if (result != TextToSpeech.SUCCESS) throw IllegalStateException("فون کا TTS انجن آڈیو فائل نہیں بنا سکا۔")
+                        if (!completed.await(100, TimeUnit.SECONDS)) throw IllegalStateException("فون کی آواز تیار ہونے میں وقت ختم ہوگیا۔")
+                        failure.get()?.let { throw IllegalStateException(it) }
+                        if (!partFile.exists() || partFile.length() < 44L) throw IllegalStateException("فون کے TTS انجن نے خالی WAV فائل بنائی۔")
+                        wavParts.add(readLocalPcmWav(partFile))
+                    } finally {
+                        partFile.delete()
+                    }
+                }
+            }
+            val first = wavParts.firstOrNull() ?: throw IllegalStateException("مقامی آواز خالی ہے۔")
+            if (wavParts.any { it.sampleRate != first.sampleRate || it.channels != first.channels || it.bitsPerSample != 16 }) {
+                throw IllegalStateException("فون کے TTS انجن نے مختلف WAV آڈیو فارمیٹس بنائے؛ ایک ہی فارمیٹ درکار ہے۔")
+            }
+            file.outputStream().buffered().use { out ->
+                val pause = ByteArray((first.sampleRate * first.channels * 2) / 4)
+                val total = wavParts.sumOf { it.pcm.size.toLong() } + pause.size.toLong() * (wavParts.size - 1).coerceAtLeast(0)
+                if (total <= 0 || total > Int.MAX_VALUE - 44) throw IllegalStateException("مقامی آواز کا سائز درست نہیں۔")
+                out.write("RIFF".toByteArray(Charsets.US_ASCII)); writeLe32(out, 36 + total.toInt())
+                out.write("WAVEfmt ".toByteArray(Charsets.US_ASCII)); writeLe32(out, 16)
+                writeLe16(out, 1); writeLe16(out, first.channels); writeLe32(out, first.sampleRate)
+                writeLe32(out, first.sampleRate * first.channels * 2); writeLe16(out, first.channels * 2); writeLe16(out, 16)
+                out.write("data".toByteArray(Charsets.US_ASCII)); writeLe32(out, total.toInt())
+                wavParts.forEachIndexed { index, part ->
+                    out.write(part.pcm)
+                    if (index < wavParts.lastIndex) out.write(pause)
+                }
+            }
+        } finally {
+            engine.shutdown()
+        }
+    }
+
+    private fun readLocalPcmWav(file: File): LocalWavPcm {
+        val bytes = file.readBytes()
+        fun u16(i: Int) = (bytes[i].toInt() and 255) or ((bytes[i + 1].toInt() and 255) shl 8)
+        fun u32(i: Int) = (bytes[i].toInt() and 255) or ((bytes[i + 1].toInt() and 255) shl 8) or
+            ((bytes[i + 2].toInt() and 255) shl 16) or ((bytes[i + 3].toInt() and 255) shl 24)
+        if (bytes.size < 44 || String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(bytes, 8, 4, Charsets.US_ASCII) != "WAVE") {
+            throw IllegalStateException("Android TTS نے درست WAV فائل نہیں بنائی۔")
+        }
+        var offset = 12
+        var channels = 0
+        var sampleRate = 0
+        var bits = 0
+        var format = 0
+        var dataStart = -1
+        var dataSize = 0
+        while (offset + 8 <= bytes.size) {
+            val tag = String(bytes, offset, 4, Charsets.US_ASCII)
+            val size = u32(offset + 4)
+            if (size < 0 || offset + 8L + size > bytes.size) break
+            when (tag) {
+                "fmt " -> if (size >= 16) {
+                    format = u16(offset + 8)
+                    channels = u16(offset + 10)
+                    sampleRate = u32(offset + 12)
+                    bits = u16(offset + 22)
+                }
+                "data" -> { dataStart = offset + 8; dataSize = size; break }
+            }
+            offset += 8 + size + (size and 1)
+        }
+        if (format != 1 || channels !in 1..2 || sampleRate !in 8000..48000 || bits != 16 ||
+            dataStart < 0 || dataSize <= 0) {
+            throw IllegalStateException("فون کی آواز کا WAV فارمیٹ سپورٹ نہیں ہوتا؛ 16-bit PCM درکار ہے۔")
+        }
+        return LocalWavPcm(sampleRate, channels, bits, bytes.copyOfRange(dataStart, dataStart + dataSize))
+    }
+
+    private fun synthesizeCloudVoiceToWav(text: String, language: String, file: File) {
         val apiKey = settings.getString("gemini_api_key", "").orEmpty().trim()
         if (apiKey.isBlank()) throw IllegalStateException("AI voice کے لیے پہلے اپنی Gemini API key محفوظ کریں۔")
         val locale = when (language) { "hi" -> "hi-IN"; "ur" -> "ur-IN"; else -> "en-IN" }
