@@ -68,14 +68,14 @@ class VideoExportInstrumentedTest {
                 window.onVideoError = function(message) { window.__ciVideoResult = 'ERROR|' + message; };
                 window.AndroidTTS.createStoryVideo(
                     'SAFWAN CI MP4 test',
-                    \${JSONObject.quote(story)},
-                    \${JSONObject.quote("[{\\"text\\":\\"Hello! Welcome to our happy garden story.\\"}]")},
+                    ${JSONObject.quote(story)},
+                    ${JSONObject.quote("[{\\"text\\":\\"Hello! Welcome to our happy garden story.\\"}]")},
                     5,
                     '9:16',
                     'CI Test',
                     'en',
                     '720p',
-                    \${JSONObject.quote(storyJson)}
+                    ${JSONObject.quote(storyJson)}
                 );
             """.trimIndent()
             evaluate(web, js)
