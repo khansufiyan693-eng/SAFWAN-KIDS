@@ -274,14 +274,16 @@ class MainActivity : Activity() {
         fun generateStory(prompt: String, imageDataUrl: String) { requestGemini(prompt, imageDataUrl) }
         @JavascriptInterface
         fun pickReferenceImage() {
-            try {
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
+            runOnUiThread {
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                    }
+                    startActivityForResult(intent, requestReferenceImage)
+                } catch (e: Exception) {
+                    jsCallback("onReferenceImageError", JSONObject.quote(e.message ?: "تصویر منتخب نہیں ہو سکی۔"))
                 }
-                startActivityForResult(intent, requestReferenceImage)
-            } catch (e: Exception) {
-                jsCallback("onReferenceImageError", JSONObject.quote(e.message ?: "تصویر منتخب نہیں ہو سکی۔"))
             }
         }
         @JavascriptInterface
