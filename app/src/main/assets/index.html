@@ -6,7 +6,7 @@
 <header><div class="headrow"><div><h1>🌈 SAFWAN KIDS</h1><small>Stories, learning and creative videos</small></div></div></header>
 <main>
 <section id="home" class="page active">
-<div class="hero"><h2>✨ SAFWAN KIDS AI Creator</h2><p>اپنا خیال یا پوری کہانی لکھیں۔ AI خود کردار، آوازیں، مناظر اور ویڈیو تیار کرے گا۔</p></div>
+<div class="hero"><h2>✨ SAFWAN KIDS AI Creator</h2><p>اپنا خیال یا پوری کہانی لکھیں۔ AI اسکرپٹ اور کردار تیار کرے گا؛ فون کی دستیاب آواز سے narration اور ایپ کے موجودہ رینڈرر سے MP4 بنے گی۔</p></div>
 <div class="panel">
 <label for="topic">آپ کیا بنانا چاہتے ہیں؟</label>
 <textarea id="topic" class="field" placeholder="اپنی کہانی، مکالمے، خیال یا مکمل ہدایات یہاں لکھیں…" rows="7"></textarea>
@@ -26,7 +26,7 @@
 
 <section id="channel" class="page">
 <div class="hero"><h2>👤 میرا اکاؤنٹ</h2><p>آپ کی سیٹنگز، بنائی گئی ویڈیوز اور لائبریری ایک جگہ۔</p></div>
-<div class="panel"><h3>AI سیٹنگز</h3><p class="muted">Gemini API key اسی فون میں محفوظ رہے گی۔ Cloud TTS دستیاب نہ ہو تو ایپ فون کی مفت مقامی آواز استعمال کرنے کی کوشش کرے گی؛ زبان کی دستیابی فون کے TTS انجن پر منحصر ہے۔</p><input id="geminiKey" class="field" type="password" autocomplete="off" placeholder="Gemini API key"><div class="row"><button class="btn" onclick="saveGeminiKey()">API Key محفوظ کریں</button><button class="btn alt" onclick="toggleGeminiKey()">دکھائیں / چھپائیں</button></div><span id="geminiStatus" class="muted"></span></div>
+<div class="panel"><h3>AI سیٹنگز</h3><p class="muted">Gemini API key صرف کہانی بنانے کے لیے ہے۔ آواز فون کے مقامی Text-to-Speech انجن سے بنتی ہے؛ اردو، ہندی یا انگریزی وائس ڈیٹا فون میں انسٹال ہونا ضروری ہے۔ کوئی Cloud TTS یا Paid Billing خودکار طور پر استعمال نہیں ہوتی۔</p><input id="geminiKey" class="field" type="password" autocomplete="off" placeholder="Gemini API key"><div class="row"><button class="btn" onclick="saveGeminiKey()">API Key محفوظ کریں</button><button class="btn alt" onclick="toggleGeminiKey()">دکھائیں / چھپائیں</button></div><span id="geminiStatus" class="muted"></span></div>
 <div class="panel"><h3>📚 میری لائبریری</h3><div id="saved"></div><div id="uploads"></div><span id="uploadCount" class="muted"></span></div>
 <div class="panel"><h3>🔗 سوشل اکاؤنٹس</h3><label>Publisher Worker URL</label><input id="publisherUrl" class="field" placeholder="https://your-worker.workers.dev"><label>Pairing Secret</label><input id="publisherSecret" class="field" type="password" placeholder="Publisher secret"><div class="row"><button class="btn" onclick="savePublisherSettings()">سیٹنگز محفوظ کریں</button><button class="btn alt" onclick="publisherRefresh()">کنکشن چیک</button></div><div id="publisherStatus" class="muted"></div><div class="row"><button class="btn alt" onclick="connectPublisher('youtube')">YouTube</button><button class="btn alt" onclick="connectPublisher('facebook')">Facebook</button><button class="btn alt" onclick="connectPublisher('instagram')">Instagram</button></div><input id="uploadScript" type="hidden" value=""><input id="ytTitle" type="hidden" value=""><textarea id="publishDescription" hidden></textarea><span id="uploadStatus" class="muted"></span></div>
 </section>
