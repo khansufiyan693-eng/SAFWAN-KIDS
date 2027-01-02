@@ -31,6 +31,7 @@ import android.media.MediaPlayer
 import android.media.MediaFormat
 import java.nio.ByteBuffer
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import java.io.ByteArrayOutputStream
 import android.util.Base64
 import android.graphics.Canvas
