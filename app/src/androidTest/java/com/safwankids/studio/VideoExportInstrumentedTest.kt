@@ -26,13 +26,10 @@ import java.util.concurrent.atomic.AtomicReference
 class VideoExportInstrumentedTest {
     @Test
     fun testLongVideoRendersFinalizesAndAppearsInGallery() {
-        val context = InstrumentationRegistry.InstrumentationRegistry.getInstrumentation().targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(intent) as MainActivity
         var savedUri: Uri? = null
-        var editedUri: Uri? = null
-        val wav = java.io.File(context.cacheDir, "ci_voice.wav")
-        val aac = java.io.File(context.cacheDir, "ci_voice.m4a")
         try {
             val field = MainActivity::class.java.getDeclaredField("web")
             field.isAccessible = true
@@ -195,18 +192,6 @@ class VideoExportInstrumentedTest {
             }
         } finally {
             InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.finish() }
-        }
-    }
-
-    private fun createTestWav(file: java.io.File) {
-        val pcm = ByteArray(24000 * 2 * 10)
-        file.outputStream().use { out ->
-            fun le16(value: Int) { out.write(value and 255); out.write((value shr 8) and 255) }
-            fun le32(value: Int) { out.write(value and 255); out.write((value shr 8) and 255); out.write((value shr 16) and 255); out.write((value shr 24) and 255) }
-            out.write("RIFF".toByteArray(Charsets.US_ASCII)); le32(36 + pcm.size)
-            out.write("WAVEfmt ".toByteArray(Charsets.US_ASCII)); le32(16)
-            le16(1); le16(1); le32(24000); le32(48000); le16(2); le16(16)
-            out.write("data".toByteArray(Charsets.US_ASCII)); le32(pcm.size); out.write(pcm)
         }
     }
 
