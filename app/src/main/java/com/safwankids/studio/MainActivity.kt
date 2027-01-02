@@ -394,7 +394,7 @@ class MainActivity : Activity() {
                     renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
                     jsCallback("onVideoProgress", "98")
                     val savedUri = if (voiceText.isNotBlank()) {
-                        videoStage = "generating natural AI narration"
+                        videoStage = "generating free on-device narration"
                         val wav = File(dir, "voice_" + System.currentTimeMillis() + ".wav")
                         val aac = File(dir, "voice_" + System.currentTimeMillis() + ".m4a")
                         try {
@@ -630,18 +630,16 @@ class MainActivity : Activity() {
     }
 
     private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
+        // SAFWAN KIDS is configured for a no-billing workflow. Use the phone's
+        // installed TTS engine only; do not call Cloud Text-to-Speech implicitly.
         try {
-            synthesizeCloudVoiceToWav(text, language, file)
-        } catch (cloudError: Exception) {
-            try {
-                synthesizeLocalVoiceToWav(text, language, file)
-            } catch (localError: Exception) {
-                file.delete()
-                throw IllegalStateException(
-                    "Cloud TTS دستیاب نہیں تھا اور فون کی مقامی آواز بھی تیار نہیں ہو سکی۔ Cloud: ${cloudError.message ?: "unavailable"}؛ Android TTS: ${localError.message ?: "unavailable"}",
-                    localError
-                )
-            }
+            synthesizeLocalVoiceToWav(text, language, file)
+        } catch (localError: Exception) {
+            file.delete()
+            throw IllegalStateException(
+                "فون کی مقامی آواز تیار نہیں ہو سکی۔ فون کی Text-to-Speech settings میں منتخب زبان کا وائس ڈیٹا انسٹال کریں۔ تفصیل: ${localError.message ?: "Android TTS unavailable"}",
+                localError
+            )
         }
     }
 
