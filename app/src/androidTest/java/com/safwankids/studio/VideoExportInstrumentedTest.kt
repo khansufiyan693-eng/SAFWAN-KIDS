@@ -4,6 +4,8 @@ import android.content.Intent
 import android.media.MediaExtractor
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
+import java.lang.reflect.InvocationTargetException
 import android.test.InstrumentationTestCase
 import android.webkit.WebView
 import org.json.JSONObject
@@ -37,6 +39,15 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
                 Thread.sleep(250)
             }
             assertTrue("WebView did not finish loading the app.", ready)
+
+            // Exercise the browser-side image selection callback and local project persistence.
+            val testImage = "data:image/jpeg;base64,AA=="
+            evaluate(web, "window.onReferenceImageSelected({dataUrl:'$testImage',name:'ci-image.jpg'}); 'ok'")
+            assertTrue("Reference image was not persisted in the WebView project storage.",
+                evaluate(web, "localStorage.getItem('sk_reference_image')").contains(testImage))
+            evaluate(web, "window.removeReferenceImage(); 'ok'")
+            assertEquals("Reference image removal did not clear project storage.", "null",
+                evaluate(web, "localStorage.getItem('sk_reference_image')"))
 
             val story = "A child walks into a sunny garden and waves.\n\nA friendly bird flies down and greets the child.\n\nThey help a small flower grow and smile together."
             val js = """
@@ -131,6 +142,51 @@ class VideoExportInstrumentedTest : InstrumentationTestCase() {
             savedUri?.let { context.contentResolver.delete(it, null, null) }
             wav.delete()
             aac.delete()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    fun testOnDeviceTtsForUrduHindiAndEnglishOrClearUnsupportedState() {
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ) as MainActivity
+        val synthesize = MainActivity::class.java.getDeclaredMethod(
+            "synthesizeVoiceToWav", String::class.java, String::class.java, java.io.File::class.java
+        ).apply { isAccessible = true }
+        val encode = MainActivity::class.java.getDeclaredMethod(
+            "encodeWavToAac", java.io.File::class.java, java.io.File::class.java
+        ).apply { isAccessible = true }
+        try {
+            for ((language, sample) in listOf(
+                "ur" to "السلام علیکم، آج ہم ایک خوبصورت کہانی سنیں گے۔",
+                "hi" to "नमस्ते, आज हम एक सुंदर कहानी सुनेंगे।",
+                "en" to "Hello, today we will enjoy a lovely story."
+            )) {
+                val wav = java.io.File(context.cacheDir, "tts_$language.wav")
+                val aac = java.io.File(context.cacheDir, "tts_$language.m4a")
+                try {
+                    try {
+                        synthesize.invoke(activity, sample, language, wav)
+                        assertTrue("$language TTS returned without a valid WAV file.", wav.exists() && wav.length() > 44L)
+                        val header = wav.readBytes()
+                        assertEquals("RIFF", String(header, 0, 4, Charsets.US_ASCII))
+                        assertEquals("WAVE", String(header, 8, 4, Charsets.US_ASCII))
+                        encode.invoke(activity, wav, aac)
+                        assertTrue("$language WAV could not be encoded to AAC.", aac.exists() && aac.length() > 512L)
+                        Log.i("SAFWAN_TTS_TEST", "$language local TTS generated WAV and AAC successfully.")
+                    } catch (e: InvocationTargetException) {
+                        val reason = e.cause?.message.orEmpty()
+                        assertTrue("$language TTS failed without a useful diagnostic.", reason.isNotBlank())
+                        assertFalse("$language TTS left a corrupt partial WAV.", wav.exists())
+                        Log.w("SAFWAN_TTS_TEST", "$language voice unavailable on this emulator: $reason")
+                    }
+                } finally {
+                    wav.delete()
+                    aac.delete()
+                }
+            }
+        } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
