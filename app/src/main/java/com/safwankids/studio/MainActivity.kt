@@ -25,6 +25,7 @@ import android.media.MediaRecorder
 import android.media.MediaExtractor
 import android.media.MediaCodec
 import android.media.MediaMuxer
+import android.media.MediaPlayer
 import android.media.MediaFormat
 import java.nio.ByteBuffer
 import android.graphics.Canvas
@@ -60,6 +61,7 @@ class MainActivity : Activity() {
     private val requestImportBackup = 7102
     private val requestEditAudio = 7103
     private var pendingVideoForAudio: Uri? = null
+    private var speechPlayer: MediaPlayer? = null
 
     private fun jsCallback(name: String, payload: String) {
         runOnUiThread {
@@ -256,34 +258,35 @@ class MainActivity : Activity() {
         fun generateStory(prompt: String) { requestGemini(prompt) }
         @JavascriptInterface
         fun speak(text: String, language: String) {
-            runOnUiThread {
-                if (!ttsReady || text.isBlank()) return@runOnUiThread
-                val locale = when (language) {
-                    "hi" -> Locale("hi", "IN")
-                    "ur" -> Locale("ur", "PK")
-                    else -> Locale("en", "IN")
-                }
-                val result = tts?.setLanguage(locale)
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.ENGLISH)
-                var remaining = text
-                var part = 0
-                while (remaining.isNotEmpty()) {
-                    var end = minOf(3500, remaining.length)
-                    if (end < remaining.length) {
-                        val boundary = remaining.lastIndexOf(' ', end)
-                        if (boundary > 0) end = boundary
+            if (text.isBlank()) return
+            thread(name = "SafwanCloudVoicePreview") {
+                val file = File(cacheDir, "safwan_voice_preview.wav")
+                try {
+                    synthesizeVoiceToWav(text, language, file)
+                    val player = MediaPlayer()
+                    player.setDataSource(file.absolutePath)
+                    player.setOnCompletionListener { it.release(); file.delete(); if (speechPlayer === it) speechPlayer = null }
+                    player.setOnErrorListener { mp, _, _ -> mp.release(); file.delete(); if (speechPlayer === mp) speechPlayer = null; true }
+                    player.prepare()
+                    runOnUiThread {
+                        try {
+                            speechPlayer?.release()
+                            speechPlayer = player
+                            player.start()
+                        } catch (e: Exception) {
+                            player.release()
+                            file.delete()
+                            Toast.makeText(this@MainActivity, e.message ?: "آواز نہیں چل سکی۔", Toast.LENGTH_LONG).show()
+                        }
                     }
-                    val chunk = remaining.substring(0, end).trim()
-                    if (chunk.isNotEmpty()) {
-                        tts?.speak(chunk, if (part == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "safwan-story-$part")
-                        part++
-                    }
-                    remaining = remaining.substring(end).trimStart()
+                } catch (e: Exception) {
+                    file.delete()
+                    runOnUiThread { Toast.makeText(this@MainActivity, e.message ?: "AI آواز تیار نہیں ہوئی۔", Toast.LENGTH_LONG).show() }
                 }
             }
         }
         @JavascriptInterface
-        fun stop() { runOnUiThread { tts?.stop() } }
+        fun stop() { runOnUiThread { tts?.stop(); speechPlayer?.release(); speechPlayer = null } }
         @JavascriptInterface
         fun copy(text: String) {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -361,18 +364,19 @@ class MainActivity : Activity() {
                     videoStage = "rendering frames"
                     renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
                     jsCallback("onVideoProgress", "98")
-                    val savedUri = if (kind.equals("Shorts", true)) {
-                        videoStage = "creating voice and combining audio"
-                        val wav = File(dir, "short_voice_" + System.currentTimeMillis() + ".wav")
-                        val aac = File(dir, "short_voice_" + System.currentTimeMillis() + ".m4a")
+                    val savedUri = if (voiceText.isNotBlank()) {
+                        videoStage = "generating natural AI narration"
+                        val wav = File(dir, "voice_" + System.currentTimeMillis() + ".wav")
+                        val aac = File(dir, "voice_" + System.currentTimeMillis() + ".m4a")
                         try {
-                            val spokenScript = voiceText.trim().ifBlank { throw IllegalStateException("اس شارٹ ویڈیو میں بولنے کے لیے مکالمہ یا بیانیہ موجود نہیں۔") }
-                            synthesizeVoiceToWav(spokenScript, language, wav)
+                            synthesizeVoiceToWav(voiceText.trim(), language, wav)
+                            videoStage = "encoding narration audio"
                             encodeWavToAac(wav, aac)
+                            videoStage = "combining narration with video"
                             muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
                         } finally { wav.delete(); aac.delete(); temp.delete() }
                     } else {
-                        videoStage = "saving MP4 to Gallery"
+                        videoStage = "saving silent MP4 to Gallery"
                         copyToGallery(temp, safeTitle)
                     }
                     jsCallback("onVideoProgress", "100")
@@ -597,29 +601,115 @@ class MainActivity : Activity() {
     }
 
     private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
-        val latch=CountDownLatch(1); val error=AtomicReference<String?>(null); val id="short-"+System.currentTimeMillis()
-        runOnUiThread {
-            val engine=tts
-            if(engine==null || !ttsReady){error.set("Phone voice engine is not ready.");latch.countDown()}
-            else {
-                val locale=when(language){"ur"->Locale("ur","PK");"hi"->Locale("hi","IN");else->Locale("en","IN")}
-                val result=engine.setLanguage(locale)
-                if(result==TextToSpeech.LANG_MISSING_DATA || result==TextToSpeech.LANG_NOT_SUPPORTED){error.set("Install the selected language voice in Android settings.");latch.countDown()}
-                else {
-                    engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                        override fun onStart(utteranceId:String?){}
-                        override fun onDone(utteranceId:String?){if(utteranceId==id)latch.countDown()}
-                        @Deprecated("Deprecated in Android") override fun onError(utteranceId:String?){if(utteranceId==id){error.set("Voice synthesis failed.");latch.countDown()}}
-                        override fun onError(utteranceId:String?, errorCode:Int){if(utteranceId==id){error.set("Voice synthesis error $errorCode.");latch.countDown()}}
-                    })
-                    if(engine.synthesizeToFile(text,Bundle(),file,id)==TextToSpeech.ERROR){error.set("Could not start voice synthesis.");latch.countDown()}
+        val apiKey = settings.getString("gemini_api_key", "").orEmpty().trim()
+        if (apiKey.isBlank()) throw IllegalStateException("AI voice کے لیے پہلے اپنی Gemini API key محفوظ کریں۔")
+        val locale = when (language) { "hi" -> "hi-IN"; "ur" -> "ur-IN"; else -> "en-IN" }
+        val voice = when (language) {
+            "hi" -> "hi-IN-Chirp3-HD-Aoede"
+            "ur" -> "ur-IN-Chirp3-HD-Aoede"
+            else -> "en-IN-Chirp3-HD-Aoede"
+        }
+        val chunks = splitTtsText(text, 4300)
+        if (chunks.isEmpty()) throw IllegalStateException("آواز کے لیے متن موجود نہیں۔")
+        val pcm = java.io.ByteArrayOutputStream()
+        for ((index, chunk) in chunks.withIndex()) {
+            var connection: HttpURLConnection? = null
+            try {
+                val endpoint = URL("https://texttospeech.googleapis.com/v1/text:synthesize?key=" + Uri.encode(apiKey))
+                connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 30000
+                    readTimeout = 120000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                val request = JSONObject()
+                    .put("input", JSONObject().put("ssml", "<speak><prosody rate=\"95%\" pitch=\"+1st\">" + xmlEscape(chunk) + "</prosody></speak>"))
+                    .put("voice", JSONObject().put("languageCode", locale).put("name", voice))
+                    .put("audioConfig", JSONObject().put("audioEncoding", "LINEAR16").put("sampleRateHertz", 24000).put("speakingRate", 0.96))
+                connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    val message = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                    throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "Google Cloud Text-to-Speech API error (HTTP $code). API enable اور billing/key restrictions چیک کریں۔")
+                }
+                val encoded = JSONObject(raw).optString("audioContent")
+                if (encoded.isBlank()) throw IllegalStateException("AI voice provider نے خالی آڈیو واپس کی۔")
+                val wav = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                val dataStart = wavDataOffset(wav)
+                val dataLength = wavDataLength(wav, dataStart)
+                if (dataLength <= 0) throw IllegalStateException("AI voice WAV track خالی ہے۔")
+                pcm.write(wav, dataStart, dataLength)
+            } finally { connection?.disconnect() }
+        }
+        val samples = pcm.toByteArray()
+        if (samples.size < 4800) throw IllegalStateException("AI narration audio بہت مختصر یا خالی ہے۔")
+        file.outputStream().use { out ->
+            val dataSize = samples.size
+            out.write("RIFF".toByteArray(Charsets.US_ASCII))
+            writeLe32(out, 36 + dataSize)
+            out.write("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+            writeLe32(out, 16)
+            writeLe16(out, 1); writeLe16(out, 1); writeLe32(out, 24000)
+            writeLe32(out, 48000); writeLe16(out, 2); writeLe16(out, 16)
+            out.write("data".toByteArray(Charsets.US_ASCII)); writeLe32(out, dataSize)
+            out.write(samples)
+        }
+    }
+
+    private fun splitTtsText(text: String, maxBytes: Int): List<String> {
+        val sentences = text.replace("\r", "").split(Regex("(?<=[.!?۔؟])\\s+|\\n+")).map { it.trim() }.filter { it.isNotEmpty() }
+        val result = mutableListOf<String>()
+        var current = StringBuilder()
+        for (sentence in sentences) {
+            val words = sentence.split(Regex("\\s+"))
+            for (word in words) {
+                val candidate = if (current.isEmpty()) word else current.toString() + " " + word
+                if (candidate.toByteArray(Charsets.UTF_8).size <= maxBytes) {
+                    if (current.isNotEmpty()) current.append(' ')
+                    current.append(word)
+                } else {
+                    if (current.isNotEmpty()) { result.add(current.toString()); current = StringBuilder() }
+                    if (word.toByteArray(Charsets.UTF_8).size <= maxBytes) current.append(word)
+                    else {
+                        var part = StringBuilder()
+                        for (ch in word) {
+                            val test = part.toString() + ch
+                            if (test.toByteArray(Charsets.UTF_8).size > maxBytes && part.isNotEmpty()) {
+                                result.add(part.toString()); part = StringBuilder()
+                            }
+                            part.append(ch)
+                        }
+                        if (part.isNotEmpty()) { result.add(part.toString()); part = StringBuilder() }
+                    }
                 }
             }
         }
-        if(!latch.await(180,TimeUnit.SECONDS))throw IllegalStateException("Voice generation timed out.")
-        error.get()?.let{throw IllegalStateException(it)}
-        if(!file.exists()||file.length()<48)throw IllegalStateException("Generated voice track is empty.")
+        if (current.isNotEmpty()) result.add(current.toString())
+        return result
     }
+
+    private fun xmlEscape(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
+    private fun wavDataOffset(data: ByteArray): Int {
+        var p = 12
+        while (p + 8 <= data.size) {
+            val tag = String(data, p, 4, Charsets.US_ASCII)
+            val size = readLe32(data, p + 4)
+            if (tag == "data") return p + 8
+            p += 8 + size + (size and 1)
+        }
+        throw IllegalStateException("Google TTS response WAV data chunk نہیں ملا۔")
+    }
+    private fun wavDataLength(data: ByteArray, offset: Int): Int {
+        val size = readLe32(data, offset - 4)
+        return minOf(size, data.size - offset)
+    }
+    private fun readLe32(data: ByteArray, p: Int): Int =
+        (data[p].toInt() and 255) or ((data[p+1].toInt() and 255) shl 8) or ((data[p+2].toInt() and 255) shl 16) or ((data[p+3].toInt() and 255) shl 24)
+    private fun writeLe16(out: java.io.OutputStream, v: Int) { out.write(v and 255); out.write((v shr 8) and 255) }
+    private fun writeLe32(out: java.io.OutputStream, v: Int) { out.write(v and 255); out.write((v shr 8) and 255); out.write((v shr 16) and 255); out.write((v shr 24) and 255) }
 
     private fun encodeWavToAac(wav:File,out:File){
         val data=wav.readBytes()
