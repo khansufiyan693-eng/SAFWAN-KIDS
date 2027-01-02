@@ -2,6 +2,8 @@ name: Build SAFWAN KIDS APK
 on:
   push:
     branches: [ main, offline-cartoon-video-engine, ai-one-screen-creator, gemini-safwan-fixes ]
+  pull_request:
+    branches: [ ai-one-screen-creator ]
   workflow_dispatch:
 permissions:
   contents: write
@@ -49,9 +51,19 @@ jobs:
           disable-spellchecker: true
           disable-animations: true
           script: |
+            set -o pipefail
+            adb logcat -c
+            trap 'adb logcat -d > "$RUNNER_TEMP/safwan-logcat.txt" || true' EXIT
             adb devices -l
             adb shell getprop sys.boot_completed
             gradle connectedDebugAndroidTest
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAFWAN-KIDS-emulator-diagnostics
+          path: ${{ runner.temp }}/safwan-logcat.txt
+          if-no-files-found: ignore
       - name: Publish direct APK download on GitHub Releases
         if: success()
         uses: softprops/action-gh-release@v2
