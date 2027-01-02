@@ -78,7 +78,7 @@ class VideoExportInstrumentedTest {
                     '9:16',
                     'CI Test',
                     'en',
-                    '480p',
+                    '720p',
                     ${JSONObject.quote(storyJson)}
                 );
             """.trimIndent()
