@@ -595,6 +595,23 @@ class MainActivity : Activity() {
                     if (trackFormat.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true) {
                         hasVideoTrack = true
                         durationUs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) trackFormat.getLong(MediaFormat.KEY_DURATION) else 0L
+                        if (durationUs <= 0L) {
+                            checkExtractor.selectTrack(track)
+                            var firstSampleUs = -1L
+                            var lastSampleUs = -1L
+                            while (true) {
+                                val sampleTimeUs = checkExtractor.sampleTime
+                                if (sampleTimeUs >= 0L) {
+                                    if (firstSampleUs < 0L) firstSampleUs = sampleTimeUs
+                                    lastSampleUs = sampleTimeUs
+                                }
+                                if (!checkExtractor.advance()) break
+                            }
+                            if (firstSampleUs >= 0L && lastSampleUs >= firstSampleUs) {
+                                val frameRate = if (trackFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) trackFormat.getInteger(MediaFormat.KEY_FRAME_RATE).coerceAtLeast(1) else 15
+                                durationUs = lastSampleUs - firstSampleUs + 1_000_000L / frameRate
+                            }
+                        }
                         break
                     }
                 }
