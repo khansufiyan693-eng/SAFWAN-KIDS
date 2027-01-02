@@ -460,21 +460,11 @@ class MainActivity : Activity() {
                     videoStage = "rendering story-specific scenes"
                     renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality, cast, visualScenes)
                     jsCallback("onVideoProgress", "98")
-                    val savedUri = if (voiceText.isNotBlank()) {
-                        videoStage = "generating free on-device narration"
-                        val wav = File(dir, "voice_" + System.currentTimeMillis() + ".wav")
-                        val aac = File(dir, "voice_" + System.currentTimeMillis() + ".m4a")
-                        try {
-                            synthesizeVoiceToWav(voiceText.trim(), language, wav)
-                            videoStage = "encoding narration audio"
-                            encodeWavToAac(wav, aac)
-                            videoStage = "combining narration with video"
-                            muxAudioIntoVideo(Uri.fromFile(temp), Uri.fromFile(aac))
-                        } finally { wav.delete(); aac.delete(); temp.delete() }
-                    } else {
-                        videoStage = "saving silent MP4 to Gallery"
-                        copyToGallery(temp, safeTitle)
-                    }
+                    // Video rendering is intentionally silent. Audio is a separate asset
+                    // that the user can import, sync and combine through editVideoAudio().
+                    videoStage = "saving silent MP4 to Gallery"
+                    val savedUri = copyToGallery(temp, safeTitle)
+                    temp.delete()
                     jsCallback("onVideoProgress", "100")
                     settings.edit().putString("last_video_uri", savedUri).apply()
                     jsCallback("onVideoReady", JSONObject.quote(savedUri))
