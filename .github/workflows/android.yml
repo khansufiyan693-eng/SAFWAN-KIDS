@@ -1,7 +1,9 @@
 name: Build SAFWAN KIDS APK
 on:
   push:
-    branches: [ main, offline-cartoon-video-engine, ai-one-screen-creator ]
+    branches: [ main, offline-cartoon-video-engine, ai-one-screen-creator, safwan-free-voice ]
+  pull_request:
+    branches: [ ai-one-screen-creator ]
   workflow_dispatch:
 permissions:
   contents: write
