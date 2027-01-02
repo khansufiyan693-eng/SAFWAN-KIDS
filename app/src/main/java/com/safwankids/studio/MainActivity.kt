@@ -370,13 +370,24 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String) {
-            createVideo(title, script, voiceText, durationSeconds, aspectRatio, kind, language, "720p")
+            createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, "720p", "{}")
         }
 
         @JavascriptInterface
         fun createVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String) {
+            createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, quality, "{}")
+        }
+
+        @JavascriptInterface
+        fun createStoryVideo(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String, storyJson: String) {
+            createVideoInternal(title, script, voiceText, durationSeconds, aspectRatio, kind, language, quality, storyJson)
+        }
+
+        private data class VideoSceneVisual(val description: String, val characters: List<String>)
+
+        private fun createVideoInternal(title: String, script: String, voiceText: String, durationSeconds: Int, aspectRatio: String, kind: String, language: String, quality: String, storyJson: String) {
             if (!videoBusy.compareAndSet(false, true)) {
-                jsCallback("onVideoError", "\"A video is already being created.\"")
+                jsCallback("onVideoError", JSONObject.quote("A video is already being created."))
                 return
             }
             thread(name = "SafwanVideoRender") {
@@ -385,15 +396,35 @@ class MainActivity : Activity() {
                     val safeTitle = title.ifBlank { "SAFWAN KIDS Story" }.take(90)
                     val scenes = script.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotBlank() }.take(30)
                     if (scenes.isEmpty()) throw IllegalArgumentException("Create a script first.")
+                    val story = try { JSONObject(storyJson) } catch (_: Exception) { JSONObject() }
+                    val cast = mutableListOf<String>()
+                    val castArray = story.optJSONArray("cast")
+                    if (castArray != null) for (i in 0 until castArray.length()) {
+                        val character = castArray.optJSONObject(i) ?: continue
+                        val name = character.optString("name").trim()
+                        if (name.isNotEmpty() && !cast.contains(name)) cast.add(name)
+                    }
+                    val visualScenes = mutableListOf<VideoSceneVisual>()
+                    val sceneArray = story.optJSONArray("scenes")
+                    if (sceneArray != null) for (i in 0 until sceneArray.length()) {
+                        val scene = sceneArray.optJSONObject(i) ?: continue
+                        val visible = mutableListOf<String>()
+                        val names = scene.optJSONArray("characters")
+                        if (names != null) for (j in 0 until names.length()) {
+                            val name = names.optString(j).trim()
+                            if (name.isNotEmpty() && !visible.contains(name)) visible.add(name)
+                        }
+                        visualScenes.add(VideoSceneVisual(scene.optString("visual"), visible))
+                    }
                     val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: cacheDir, "SAFWAN-KIDS")
                     if (!dir.exists()) dir.mkdirs()
-                    val temp = File(dir, "safwan_${System.currentTimeMillis()}.mp4")
+                    val temp = File(dir, "safwan_\${System.currentTimeMillis()}.mp4")
                     val isCiTest = kind.equals("CI Test", true)
                     val isShort = kind.equals("Short Video", true) || kind.equals("Shorts", true)
                     val safeDuration = if (isCiTest) durationSeconds.coerceIn(5, 10) else if (isShort) durationSeconds.coerceIn(30, 60) else durationSeconds.coerceIn(30, 600)
                     val safeAspect = if (isShort) "9:16" else aspectRatio
-                    videoStage = "rendering frames"
-                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality)
+                    videoStage = "rendering story-specific scenes"
+                    renderMp4(temp, safeTitle, scenes, safeDuration, safeAspect, quality, cast, visualScenes)
                     jsCallback("onVideoProgress", "98")
                     val savedUri = if (voiceText.isNotBlank()) {
                         videoStage = "generating free on-device narration"
@@ -412,10 +443,10 @@ class MainActivity : Activity() {
                     }
                     jsCallback("onVideoProgress", "100")
                     settings.edit().putString("last_video_uri", savedUri).apply()
-                jsCallback("onVideoReady", JSONObject.quote(savedUri))
+                    jsCallback("onVideoReady", JSONObject.quote(savedUri))
                 } catch (e: Exception) {
-                    val detail = "$videoStage: ${e.message ?: e.javaClass.simpleName}"
-                    jsCallback("onVideoError", "\"${detail.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+                    val detail = "$videoStage: \${e.message ?: e.javaClass.simpleName}"
+                    jsCallback("onVideoError", JSONObject.quote(detail))
                 } finally {
                     videoBusy.set(false)
                 }
@@ -423,8 +454,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // Encodes the selected aspect ratio while fitting the portrait-designed scene without stretching.
-    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String, quality: String) {
+    private fun renderMp4(file: File, title: String, scenes: List<String>, targetSeconds: Int, aspectRatio: String, quality: String, cast: List<String>, visualScenes: List<VideoSceneVisual>) {
         var encoder: MediaCodec? = null
         var inputSurface: android.view.Surface? = null
         var engine: Story3DEngine? = null
@@ -451,7 +481,7 @@ class MainActivity : Activity() {
             inputSurface = encoder.createInputSurface()
             muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             encoder.start()
-            engine = Story3DEngine(inputSurface, videoSize.first, videoSize.second)
+            engine = Story3DEngine(inputSurface, videoSize.first, videoSize.second, cast)
             engine.start()
 
             fun drainEncoder(endOfStream: Boolean) {
@@ -503,7 +533,10 @@ class MainActivity : Activity() {
                 val duration = if (index == 0) 2 else baseSceneSeconds + if (index - 1 < extraSceneSeconds) 1 else 0
                 val frames = duration * 15
                 for (frame in 0 until frames) {
-                    engine!!.draw(presentationFrame, index, presentationFrame)
+                    val sceneData = visualScenes.getOrNull(index - 1)
+                    val sceneText = if (index == 0) "SAFWAN KIDS opening" else sceneData?.description?.ifBlank { scenes.getOrNull(index - 1).orEmpty() } ?: scenes.getOrNull(index - 1).orEmpty()
+                    val visibleCharacters = if (index == 0) emptyList() else sceneData?.characters?.takeIf { it.isNotEmpty() } ?: cast
+                    engine!!.draw(presentationFrame, index, presentationFrame, sceneText, visibleCharacters)
                     presentationFrame++
                     if (frame % 15 == 0) {
                         val completed = elapsedSeconds + frame / 15
@@ -556,128 +589,6 @@ class MainActivity : Activity() {
             try { if (muxerStarted) muxer?.stop() } catch (_: Exception) {}
             try { muxer?.release() } catch (_: Exception) {}
         }
-    }
-
-    private fun drawStoryFrame(c: Canvas, text: String, scene: Int, frame: Int, total: Int, activeSpeaker: String?) {
-        c.drawColor(Color.rgb(18, 22, 45))
-        val scale = min(c.width / 720f, c.height / 1280f)
-        c.save()
-        c.translate((c.width - 720f * scale) / 2f, (c.height - 1280f * scale) / 2f)
-        c.scale(scale, scale)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 0f, 720f, 1280f, intArrayOf(Color.rgb(31,42,92), Color.rgb(112,55,145), Color.rgb(226,91,151)), null, Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, 720f, 1280f, p)
-        p.shader = null
-        // Fully on-device animated scenery: no hosted video API or generation credits.
-        val scenery = Paint(Paint.ANTI_ALIAS_FLAG)
-        scenery.color = Color.rgb(255, 224, 142)
-        c.drawCircle(590f, 145f, 58f, scenery)
-        scenery.color = Color.rgb(115, 194, 151)
-        c.drawOval(-100f, 690f, 360f, 1010f, scenery)
-        scenery.color = Color.rgb(76, 163, 126)
-        c.drawOval(300f, 650f, 850f, 1030f, scenery)
-        scenery.color = Color.rgb(54, 137, 104)
-        c.drawRect(0f, 930f, 720f, 1280f, scenery)
-        // A different landmark for each story scene.
-        when (scene % 4) {
-            0 -> {
-                scenery.color = Color.rgb(105, 75, 54)
-                c.drawRect(95f, 590f, 125f, 970f, scenery)
-                scenery.color = Color.rgb(46, 142, 91)
-                c.drawCircle(110f, 565f, 105f, scenery)
-                c.drawCircle(175f, 620f, 75f, scenery)
-            }
-            1 -> {
-                scenery.color = Color.rgb(255, 202, 117)
-                c.drawRect(500f, 650f, 665f, 930f, scenery)
-                val roof = android.graphics.Path().apply { moveTo(475f, 655f); lineTo(582f, 535f); lineTo(690f, 655f); close() }
-                scenery.color = Color.rgb(188, 91, 92)
-                c.drawPath(roof, scenery)
-                scenery.color = Color.rgb(91, 63, 79)
-                c.drawRect(560f, 790f, 610f, 930f, scenery)
-            }
-            2 -> {
-                scenery.color = Color.rgb(80, 180, 220)
-                c.drawRect(0f, 880f, 720f, 1015f, scenery)
-                scenery.color = Color.rgb(188, 232, 241)
-                for (wave in 0..5) c.drawLine(40f + wave * 120f, 915f, 115f + wave * 120f, 915f, scenery)
-            }
-            else -> {
-                scenery.color = Color.rgb(242, 187, 114)
-                c.drawOval(465f, 790f, 690f, 975f, scenery)
-                scenery.color = Color.rgb(95, 157, 93)
-                c.drawCircle(575f, 740f, 75f, scenery)
-            }
-        }
-        scenery.color = Color.argb(45,255,255,255)
-        for (i in 0..12) c.drawCircle(((i * 83 + frame * 2) % 760).toFloat(), ((i * 137 + 70) % 1250).toFloat(), 12f + (i % 3) * 8f, scenery)
-        drawCharacter(c, 90f, 330f, Color.rgb(255,190,210), frame, activeSpeaker == "Hania")
-        drawCharacter(c, 270f, 310f, Color.rgb(112,215,236), frame + 3, activeSpeaker == "Ammar Khan")
-        drawCharacter(c, 450f, 310f, Color.rgb(255,214,112), frame + 6, activeSpeaker == "Safwan")
-        drawCharacter(c, 630f, 330f, Color.rgb(153,224,170), frame + 9, activeSpeaker == "Zaidan")
-        p.color = Color.WHITE
-        p.textAlign = Paint.Align.CENTER
-        p.typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-        p.textSize = 35f
-        c.drawText("SAFWAN KIDS", 360f, 545f, p)
-        p.color = Color.rgb(255,231,164)
-        p.textSize = 24f
-        c.drawText("Scene ${scene + 1} / ${total}", 360f, 595f, p)
-        p.color = Color.WHITE
-        p.textSize = 31f
-        p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        drawWrapped(c, text, 360f, 700f, 580f, 43f, p, 7)
-        p.color = Color.argb(210,255,255,255)
-        p.textSize = 19f
-        p.typeface = Typeface.DEFAULT
-        c.drawText("Hania  •  Ammar  •  Safwan  •  Zaidan", 360f, 1190f, p)
-        c.restore()
-    }
-
-    private fun drawCharacter(c: Canvas, x: Float, y: Float, shirt: Int, frame: Int, speaking: Boolean) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val bob = if (frame % 30 < 15) 0f else 7f
-        p.color = Color.rgb(255,220,185)
-        c.drawCircle(x, y - 55f + bob, 48f, p)
-        p.color = Color.rgb(65,42,35)
-        c.drawArc(x - 50f, y - 112f + bob, x + 50f, y - 35f + bob, 180f, 180f, true, p)
-        p.color = Color.WHITE
-        c.drawCircle(x - 16f, y - 60f + bob, 7f, p)
-        c.drawCircle(x + 16f, y - 60f + bob, 7f, p)
-        p.color = Color.rgb(35,35,45)
-        c.drawCircle(x - 16f, y - 60f + bob, 3f, p)
-        c.drawCircle(x + 16f, y - 60f + bob, 3f, p)
-        p.color = Color.rgb(105,45,48)
-        if (speaking && frame % 12 < 7) {
-            c.drawOval(x - 10f, y - 47f + bob, x + 10f, y - 25f + bob, p)
-            p.color = Color.rgb(245,125,139)
-            c.drawOval(x - 6f, y - 31f + bob, x + 6f, y - 26f + bob, p)
-        } else {
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 4f
-            c.drawArc(x - 13f, y - 48f + bob, x + 13f, y - 29f + bob, 15f, 150f, false, p)
-            p.style = Paint.Style.FILL
-        }
-        p.color = shirt
-        c.drawRoundRect(x - 43f, y + bob, x + 43f, y + 125f + bob, 28f, 28f, p)
-        p.color = Color.rgb(255,220,185)
-        c.drawCircle(x - 48f, y + 38f + bob, 17f, p)
-        c.drawCircle(x + 48f, y + 38f + bob, 17f, p)
-    }
-
-    private fun drawWrapped(c: Canvas, value: String, centerX: Float, startY: Float, maxWidth: Float, lineHeight: Float, paint: Paint, maxLines: Int) {
-        val textPaint = TextPaint(paint)
-        val layout = StaticLayout.Builder.obtain(value, 0, value.length, textPaint, maxWidth.toInt())
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-            .setIncludePad(false)
-            .setLineSpacing(lineHeight * 0.08f, 1.0f)
-            .setMaxLines(maxLines)
-            .build()
-        c.save()
-        c.translate(centerX - maxWidth / 2f, startY - 28f)
-        layout.draw(c)
-        c.restore()
     }
 
     private fun synthesizeVoiceToWav(text: String, language: String, file: File) {
