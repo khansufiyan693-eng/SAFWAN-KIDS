@@ -269,10 +269,6 @@ window.onVideoReady=function(uri){
  if(window.currentStory){const item={...window.currentStory,videoUri:uri,createdAt:new Date().toISOString(),id:window.currentStory.id||('video_'+Date.now())};saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}
  const el=$('videoStatus');if(el)el.textContent='Saved to Gallery ✓';
  const old=$('editAudioAction');if(old)old.remove();
- if(window.pendingVideoKind==='Long Video'){
-  const host=$('videoStatus')?.parentElement;
-  if(host){const b=document.createElement('button');b.id='editAudioAction';b.className='btn alt';b.textContent='🎵 Edit Audio — add music';b.onclick=()=>{if(window.AndroidTTS?.editVideoAudio)window.AndroidTTS.editVideoAudio(uri);};host.appendChild(b);}
- }
  alert('Your SAFWAN KIDS MP4 video is saved in Movies / SAFWAN KIDS.');
 };
 window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
