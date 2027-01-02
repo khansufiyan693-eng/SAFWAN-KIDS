@@ -612,7 +612,7 @@ class MainActivity : Activity() {
         for ((speaker, segmentText, style) in segments) {
             val lower = style.lowercase()
             val speakerIndex = speakerIndices.getOrPut(speaker) { speakerIndices.size }
-            val male = lower.contains("male") || lower.contains("boy") || lower.contains("masculine") || lower.contains("deep voice") || lower.contains("man voice")
+            val male = Regex("\\b(male|boy|masculine|man)\\b").containsMatchIn(lower) || lower.contains("deep voice")
             val narrator = speaker == "راوی" || speaker.equals("Narrator", true)
             val femaleVoices = listOf("Aoede", "Callirrhoe", "Leda", "Kore", "Sulafat", "Autonoe")
             val maleVoices = listOf("Achird", "Charon", "Orus", "Fenrir", "Iapetus", "Puck")
