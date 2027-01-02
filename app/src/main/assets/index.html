@@ -252,7 +252,7 @@ function chooseStoryOption(index){
   });
   const voiceText=JSON.stringify(voiceSegments.length?voiceSegments:[{speaker:'راوی',text:option.synopsis||option.title,voiceStyle:'warm, expressive, friendly storyteller'}]);
  window.currentStory={title:option.title,kind:$('kind').value,cast:option.cast||[],text,voiceText,date:new Date().toLocaleString(),language:window.pendingStoryLanguage||$('storyLanguage')?.value||'ur',source:'Gemini AI',durationSeconds:window.pendingStoryDuration,scenes:option.scenes};
- $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn" onclick="createStoryVideo()">🎞 720p / 1080p HD ویڈیو بنائیں</button><span id="videoStatus" class="muted"></span></div></div>';
+ $('output').innerHTML='<div class="story"><h4>'+escapeHtml(option.title)+'</h4><p>'+escapeHtml(option.synopsis||'')+'</p><p>'+escapeHtml(text)+'</p><div class="row"><button class="btn" onclick="saveCurrent()">محفوظ کریں</button><button class="btn alt" onclick="copyText()">کاپی کریں</button><button class="btn" onclick="createStoryVideo()">🎞 720p / 1080p HD ویڈیو بنائیں</button><span id="videoStatusCard" class="muted"></span></div></div>';
  $('aiStatus').textContent='منتخب کہانی مکمل اسکرپٹ کے ساتھ تیار ہے ✓';
 }
 window.onGeminiError=function(message){if(window.pendingNovelGeneration){window.pendingNovelGeneration=null;$('novelStatus').textContent='قسط بنانے میں مسئلہ: '+message;}else $('aiStatus').textContent='AI میں مسئلہ: '+message;};
@@ -267,19 +267,19 @@ function createStoryVideo(){
   window.AndroidTTS.createStoryVideo(window.currentStory.title+' | '+selectedKind,window.currentStory.text,window.currentStory.voiceText||window.currentStory.title,length,aspect,selectedKind,window.currentStory.language||$('storyLanguage')?.value||'ur',quality,JSON.stringify({cast:window.currentStory.cast||[],scenes:window.currentStory.scenes||[]}));
  window.pendingVideoKind=window.currentStory.kind;
 }
-window.onVideoProgress=function(p){const el=$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
+window.onVideoProgress=function(p){const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='Rendering '+p+'%';};
 window.onVideoReady=function(uri){
  window.lastCreatedVideoUri=uri;
  if(window.currentStory){const item={...window.currentStory,videoUri:uri,createdAt:new Date().toISOString(),id:window.currentStory.id||('video_'+Date.now())};saved.unshift(item);localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}
- const el=$('videoStatus');if(el)el.textContent='خاموش MP4 گیلری میں محفوظ ہوگئی ✓';
+ const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='خاموش MP4 گیلری میں محفوظ ہوگئی ✓';
  const old=$('editAudioAction');if(old)old.remove();
  const action=document.createElement('button');action.id='editAudioAction';action.className='btn alt';action.textContent='اصل Suno آڈیو شامل کریں';
  action.onclick=function(){if(window.AndroidTTS?.editVideoAudio)window.AndroidTTS.editVideoAudio(uri);else alert('Audio editing is available in the Android app.');};
  if(el?.parentNode)el.parentNode.appendChild(action);
  alert('خاموش ویڈیو Gallery میں محفوظ ہوگئی ہے۔ اصل Suno آڈیو شامل کرنے کے لیے “اصل Suno آڈیو شامل کریں” دبائیں۔');
 };
-window.onVideoError=function(message){const el=$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
-window.onAudioEditReady=function(uri){const previousUri=window.lastCreatedVideoUri;window.lastCreatedVideoUri=uri;const item=saved.find(x=>x.videoUri===previousUri)||saved[0];if(item){item.videoUri=uri;item.audioAdded=true;localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}const el=$('videoStatus');if(el)el.textContent='اصل آڈیو شامل ہوگئی — مکمل ویڈیو Gallery میں محفوظ ✓';alert('اصل آڈیو شامل ہوگئی ہے۔ مکمل MP4 Gallery میں محفوظ ہوگئی۔');};
+window.onVideoError=function(message){const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='Video creation failed';alert(message||'Video creation failed.');};
+window.onAudioEditReady=function(uri){const previousUri=window.lastCreatedVideoUri;window.lastCreatedVideoUri=uri;const item=saved.find(x=>x.videoUri===previousUri)||saved[0];if(item){item.videoUri=uri;item.audioAdded=true;localStorage.setItem('sk_saved',JSON.stringify(saved));renderSaved();}const el=$('videoStatusCard')||$('videoStatus');if(el)el.textContent='اصل آڈیو شامل ہوگئی — مکمل ویڈیو Gallery میں محفوظ ✓';alert('اصل آڈیو شامل ہوگئی ہے۔ مکمل MP4 Gallery میں محفوظ ہوگئی۔');};
 window.onAudioEditError=function(message){alert('Audio edit failed: '+(message||'Please try another audio file.'));};
 
 window.addEventListener('load',function(){if(window.AndroidTTS?.loadPublisherSettings)window.AndroidTTS.loadPublisherSettings();});
